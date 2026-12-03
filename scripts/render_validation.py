@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render multi-angle Cycles CUDA GPU views and build side-by-side validation sheets."""
+"""Render multi-angle Cycles CUDA GPU v2 views and build 6 side-by-side comparison boards against 细节/."""
 
 import os
 import bpy
@@ -9,18 +9,21 @@ from PIL import Image, ImageDraw, ImageFont
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 VAL_DIR = os.path.join(BASE_DIR, "validation")
 REF_DIR = "/home/IceTeacher/Downloads/Temp/BBK-i518/图片素材"
+DET_DIR = os.path.join(REF_DIR, "细节")
 os.makedirs(VAL_DIR, exist_ok=True)
 
 
-def _aim_camera(cam_obj, loc: tuple, target: tuple, lens: float = 85.0):
-    """Orient camera with explicit orthonormal basis so horizontal shots keep +Z up and top/bottom keep +Y up."""
+def _aim_camera(cam_obj, loc: tuple, target: tuple, lens: float = 85.0, up_hint: tuple = None):
+    """Orient camera with explicit orthonormal basis and optional rolled up_hint for diagonal macro framing."""
     cam_obj.location = Vector(loc)
     cam_obj.data.lens = lens
     fwd = (Vector(target) - cam_obj.location).normalized()
-    up_hint = Vector((0.0, 0.0, 1.0)) if abs(fwd.z) < 0.85 else Vector((0.0, 1.0, 0.0))
-    right = fwd.cross(up_hint).normalized()
+    if up_hint is not None:
+        uh = Vector(up_hint).normalized()
+    else:
+        uh = Vector((0.0, 0.0, 1.0)) if abs(fwd.z) < 0.85 else Vector((0.0, 1.0, 0.0))
+    right = fwd.cross(uh).normalized()
     up = right.cross(fwd).normalized()
-    # Camera local axes in columns: X=right, Y=up, Z=-fwd
     rot_mat = Matrix((right, up, -fwd)).transposed()
     cam_obj.rotation_euler = rot_mat.to_euler()
 
@@ -42,9 +45,8 @@ def render_validation_views(samples: int = 64):
         pass
     scene.render.image_settings.file_format = "PNG"
 
-    # Temporary camera and bottom fill light
     cam_data = bpy.data.cameras.new("_ValCam")
-    cam_data.clip_start = 0.005
+    cam_data.clip_start = 0.004
     cam_data.clip_end = 5.0
     cam = bpy.data.objects.new("_ValCam", cam_data)
     scene.collection.objects.link(cam)
@@ -52,12 +54,12 @@ def render_validation_views(samples: int = 64):
 
     bot_light_data = bpy.data.lights.new("_ValBotFill", "AREA")
     bot_light_data.shape = "RECTANGLE"
-    bot_light_data.size = 0.30
-    bot_light_data.size_y = 0.30
-    bot_light_data.energy = 2.0
+    bot_light_data.size = 0.35
+    bot_light_data.size_y = 0.35
+    bot_light_data.energy = 3.2
     bot_light = bpy.data.objects.new("_ValBotFill", bot_light_data)
-    bot_light.location = (-0.20, -0.22, -0.18)
-    bot_light.rotation_euler = (Vector((0.034, 0.0, 0.0)) - bot_light.location).to_track_quat("-Z", "Y").to_euler()
+    bot_light.location = (-0.12, 0.14, -0.22)
+    bot_light.rotation_euler = (Vector((0.034, 0.002, 0.0)) - bot_light.location).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(bot_light)
     bot_light.hide_render = True
 
@@ -66,29 +68,67 @@ def render_validation_views(samples: int = 64):
     floor = bpy.data.objects.get("Studio_Backdrop")
 
     def render_shot(filename: str, res: tuple, loc: tuple, target: tuple, lens: float = 85.0,
-                    show_w: bool = True, show_b: bool = True, show_floor: bool = True, bot_fill: bool = False):
+                    show_w: bool = True, show_b: bool = True, show_floor: bool = True,
+                    bot_fill: bool = False, up_hint: tuple = None, dark_bg: bool = False):
         col_w.hide_render = not show_w
         col_b.hide_render = not show_b
         if floor:
             floor.hide_render = not show_floor
         bot_light.hide_render = not bot_fill
+        bg_node = next((n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND"), None) if scene.world else None
+        orig_bg_col = tuple(bg_node.inputs["Color"].default_value) if bg_node else None
+        orig_bg_str = bg_node.inputs["Strength"].default_value if bg_node else None
+        if dark_bg and bg_node:
+            bg_node.inputs["Color"].default_value = (0.01, 0.01, 0.01, 1.0)
+            bg_node.inputs["Strength"].default_value = 0.25
         scene.render.resolution_x, scene.render.resolution_y = res
-        _aim_camera(cam, loc, target, lens=lens)
-        # For pure top/bottom views, orient Z-rotation cleanly so phone long axis or width reads horizontally/vertically
-        if abs(loc[2] - target[2]) > 0.12 and abs(loc[0] - target[0]) < 0.01 and abs(loc[1] - target[1]) < 0.01:
-            pass
+        _aim_camera(cam, loc, target, lens=lens, up_hint=up_hint)
         scene.render.filepath = os.path.join(VAL_DIR, filename)
         bpy.ops.render.render(write_still=True)
+        if dark_bg and bg_node:
+            bg_node.inputs["Color"].default_value = orig_bg_col
+            bg_node.inputs["Strength"].default_value = orig_bg_str
 
-    # Single phone shots (White centered at X=0.0, Black centered at X=0.068)
+    # Orthographic / studio single colorway shots
     for variant, ox, sw, sb in [("white", 0.0, True, False), ("black", 0.068, False, True)]:
         render_shot(f"{variant}_front.png", (760, 1080), (ox, -0.31, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
         render_shot(f"{variant}_back.png", (760, 1080), (ox, +0.31, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
         render_shot(f"{variant}_right.png", (620, 1080), (ox + 0.30, 0.0, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
-        # Top view slightly angled from front (-Y) so top edge + back pebble shoulder read cleanly
-        render_shot(f"{variant}_top.png", (840, 630), (ox, -0.025, 0.235), (ox, 0.001, 0.110), 95.0, sw, sb, True, False)
-        # Bottom port closeup slightly angled from back (+Y) to avoid front-glass glare and match 17.webp / 6.webp
-        render_shot(f"{variant}_bottom.png", (960, 680), (ox, +0.022, -0.140), (ox, 0.0, 0.0), 100.0, sw, sb, False, True)
+        render_shot(f"{variant}_bottom.png", (960, 680), (ox, +0.018, -0.135), (ox, 0.001, 0.0), 100.0, sw, sb, False, True)
+        # Oblique keypad + unified softkey crystal cap macro matching 细节/8.jpg!
+        render_shot(
+            f"{variant}_keypad_macro.png", (900, 675),
+            (ox - 0.036, -0.072, -0.002), (ox + 0.001, -0.0068, 0.0245),
+            lens=72.0, show_w=sw, show_b=sb, show_floor=False, bot_fill=True,
+            up_hint=(-0.48, 0.20, 0.85),
+        )
+
+    # White left (-X) dark-backdrop side profile matching 细节/3.jpg!
+    render_shot(
+        "white_left_profile.png", (760, 1080),
+        (-0.30, 0.0, 0.0565), (0.0, 0.0, 0.0565),
+        lens=85.0, show_w=True, show_b=False, show_floor=False, bot_fill=False, dark_bg=True,
+    )
+
+    # Detail angle shots for White matching 细节/4.jpg, 5.jpg, 9.jpg!
+    render_shot(
+        "white_screen_angle.png", (900, 675),
+        (-0.095, -0.155, -0.025), (0.000, 0.0, 0.056),
+        lens=68.0, show_w=True, show_b=False, show_floor=False, bot_fill=True,
+        up_hint=(0.52, 0.35, 0.78),
+    )
+    render_shot(
+        "white_bottom_front34.png", (840, 630),
+        (-0.055, -0.055, -0.072), (0.001, 0.0, 0.012),
+        lens=75.0, show_w=True, show_b=False, show_floor=False, bot_fill=True,
+        up_hint=(-0.18, 0.25, 0.95),
+    )
+    render_shot(
+        "white_back_bottom34.png", (900, 675),
+        (-0.095, +0.165, -0.095), (0.000, +0.002, 0.050),
+        lens=78.0, show_w=True, show_b=False, show_floor=False, bot_fill=True,
+        up_hint=(0.48, 0.12, 0.87),
+    )
 
     # Dual hero 3/4 renders (front & back)
     render_shot("hero_dual_front.png", (1200, 900), (0.145, -0.29, 0.110), (0.034, 0.0, 0.056), 85.0, True, True, True, False)
@@ -171,62 +211,73 @@ def build_comparison_sheet(panels: list, cols: int, out_name: str, cell_w: int =
 def compose_all_sheets():
     build_comparison_sheet(
         [
-            ("REF White Front (2.webp)", os.path.join(REF_DIR, "白色", "2.webp"), 0),
+            ("REF White Front (细节/1.jpg)", os.path.join(DET_DIR, "1.jpg"), 0),
             ("RENDER White Front (85mm)", os.path.join(VAL_DIR, "white_front.png"), 0),
-            ("REF Black Front (11.webp)", os.path.join(REF_DIR, "黑色", "11.webp"), 0),
+            ("REF Black Front (黑色/11.webp)", os.path.join(REF_DIR, "黑色", "11.webp"), 0),
             ("RENDER Black Front (85mm)", os.path.join(VAL_DIR, "black_front.png"), 0),
         ],
         cols=4,
-        out_name="compare_front.png",
+        out_name="compare_front_detail.png",
         cell_w=460,
         cell_h=640,
-        title="BBK i518 Front Validation: Reference Photos vs Cycles Renders",
+        title="BBK i518 v2 Front Proportions (Screen > Keypad): Reference vs Cycles Renders",
     )
 
     build_comparison_sheet(
         [
-            ("REF White Back (3.webp)", os.path.join(REF_DIR, "白色", "3.webp"), 0),
+            ("REF White Back (细节/2.jpg)", os.path.join(DET_DIR, "2.jpg"), 0),
             ("RENDER White Back (85mm)", os.path.join(VAL_DIR, "white_back.png"), 0),
-            ("REF Black Back (2.webp)", os.path.join(REF_DIR, "黑色", "2.webp"), 0),
+            ("REF Black Back (黑色/2.webp)", os.path.join(REF_DIR, "黑色", "2.webp"), 0),
             ("RENDER Black Back (85mm)", os.path.join(VAL_DIR, "black_back.png"), 0),
         ],
         cols=4,
-        out_name="compare_back.png",
+        out_name="compare_back_detail.png",
         cell_w=460,
         cell_h=640,
-        title="BBK i518 Rear Validation: Reference Photos vs Cycles Renders",
+        title="BBK i518 v2 Rear Validation (Cam/Speaker/2.0/SRS Swirl): Reference vs Cycles",
     )
 
     build_comparison_sheet(
         [
-            ("REF White Side (7.webp)", os.path.join(REF_DIR, "白色", "7.webp"), 0),
-            ("RENDER White Side (+X)", os.path.join(VAL_DIR, "white_right.png"), 0),
-            ("REF White Top (6.webp)", os.path.join(REF_DIR, "白色", "6.webp"), 0),
-            ("RENDER White Top (+Z)", os.path.join(VAL_DIR, "white_top.png"), 0),
-            ("REF Black Side (3.webp)", os.path.join(REF_DIR, "黑色", "3.webp"), 0),
-            ("RENDER Black Side (+X)", os.path.join(VAL_DIR, "black_right.png"), 0),
-            ("REF Black Top (5.webp)", os.path.join(REF_DIR, "黑色", "5.webp"), 0),
-            ("RENDER Black Top (+Z)", os.path.join(VAL_DIR, "black_top.png"), 0),
+            ("REF Crystal Keypad & Unified Softkeys (细节/8.jpg)", os.path.join(DET_DIR, "8.jpg"), 0),
+            ("RENDER White Crystal Keypad Macro", os.path.join(VAL_DIR, "white_keypad_macro.png"), 0),
+            ("RENDER Black Crystal Keypad Macro", os.path.join(VAL_DIR, "black_keypad_macro.png"), 0),
+        ],
+        cols=3,
+        out_name="compare_keypad_macro.png",
+        cell_w=580,
+        cell_h=450,
+        title="BBK i518 v2 Crystal Keycaps, Unified Softkeys & Ink Typography Validation",
+    )
+
+    build_comparison_sheet(
+        [
+            ("REF Side Protruding Keys (细节/3.jpg)", os.path.join(DET_DIR, "3.jpg"), 0),
+            ("RENDER White Left Profile (-X Tight Seams)", os.path.join(VAL_DIR, "white_left_profile.png"), 0),
+            ("REF Non-Laminated LCD (细节/4.jpg)", os.path.join(DET_DIR, "4.jpg"), 0),
+            ("RENDER White Non-Laminated Screen & 3.5mm Boss", os.path.join(VAL_DIR, "white_screen_angle.png"), 0),
         ],
         cols=4,
-        out_name="compare_profiles.png",
-        cell_w=440,
-        cell_h=520,
-        title="BBK i518 Side & Top Sandwich Profile Validation",
+        out_name="compare_screen_side.png",
+        cell_w=460,
+        cell_h=540,
+        title="BBK i518 v2 Side Key Relief, Tight Seams & Non-Laminated Recessed Screen",
     )
 
     build_comparison_sheet(
         [
-            ("REF White Bottom (17.webp)", os.path.join(REF_DIR, "白色", "17.webp"), 0),
-            ("RENDER White Bottom (Z=0)", os.path.join(VAL_DIR, "white_bottom.png"), 0),
-            ("REF Black Bottom (6.webp)", os.path.join(REF_DIR, "黑色", "6.webp"), 0),
-            ("RENDER Black Bottom (Z=0)", os.path.join(VAL_DIR, "black_bottom.png"), 0),
+            ("REF Bottom Port Profile (细节/5.jpg)", os.path.join(DET_DIR, "5.jpg"), 0),
+            ("RENDER White Bottom 3/4 Front", os.path.join(VAL_DIR, "white_bottom_front34.png"), 0),
+            ("REF Rear Bottom U-Bay (细节/9.jpg)", os.path.join(DET_DIR, "9.jpg"), 0),
+            ("RENDER White Rear-Bottom 3/4", os.path.join(VAL_DIR, "white_back_bottom34.png"), 0),
+            ("RENDER White Straight Bottom (Z=0)", os.path.join(VAL_DIR, "white_bottom.png"), 0),
+            ("RENDER Black Straight Bottom (Z=0)", os.path.join(VAL_DIR, "black_bottom.png"), 0),
         ],
-        cols=2,
-        out_name="compare_bottom.png",
-        cell_w=640,
-        cell_h=460,
-        title="BBK i518 Bottom Ports Validation (Mic | Micro-USB | 3.5mm | Lanyard)",
+        cols=3,
+        out_name="compare_bottom_detail.png",
+        cell_w=540,
+        cell_h=420,
+        title="BBK i518 v2 Bottom Charging, 3.5mm Protruding Boss & Contoured Copper Band",
     )
 
     build_comparison_sheet(
@@ -238,7 +289,7 @@ def compose_all_sheets():
         out_name="hero_showcase.png",
         cell_w=820,
         cell_h=620,
-        title="BBK i518 Dual Colorway Studio Showcase (Cycles GPU)",
+        title="BBK i518 v2 Dual Colorway Studio Showcase (Cycles GPU)",
     )
 
 
