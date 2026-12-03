@@ -3,32 +3,33 @@
 [![Blender](https://img.shields.io/badge/Blender-5.3%2B-E87D0D?logo=blender&logoColor=white)](#quick-start)
 [![Scale](https://img.shields.io/badge/Scale-1%3A1-6b7280)](#dimensions-and-coordinate-conventions)
 [![Render](https://img.shields.io/badge/Render-Cycles-2f6f9f)](#rendering-and-comparison)
-[![License: GPL-2.0-only](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](#license)
+[![Scripts: GPL-2.0-or-later](https://img.shields.io/badge/Scripts-GPL--2.0--or--later-blue.svg)](#license)
+[![Assets: CC-BY-SA-4.0 / GPL-2.0-or-later](https://img.shields.io/badge/Assets-CC--BY--SA--4.0%20%2F%20GPL--2.0--or--later-green.svg)](#license)
 [![中文 README](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-blue)](README.md)
 
 [中文](README.md) | English
 
-This repository provides the Blender model, materials, procedural textures, and validation renders for the BBK i518 Music Phone in the **bbk-cappuccino** series, for use by the series frontend.
+This repository provides the Blender model, materials, procedural textures, and preview renders for the BBK i518 Music Phone in the **bbk-cappuccino** series, for use by the series frontend.
 
 The model is built at real-world scale: the body is `47 × 113 × 13.6 mm`, and the display area is `38 × 50 mm`. The body, keys, bottom ports, and rear details are measured from retail-unit photos. The scripts in `scripts/` generate the textures, rebuild the model, and write the renders.
 
-> This repository maintains the phone's visual assets only: model, materials, textures, and renders. Firmware, device emulation, and the interactive frontend are outside its scope; see [Relationship to bbk-cappuccino-emulator](#relationship-to-bbk-cappuccino-emulator).
+> This repository maintains the phone's visual assets only: model, materials, textures, and preview renders. Firmware, device emulation, and the interactive frontend are outside its scope; see [Relationship to bbk-cappuccino-emulator](#relationship-to-bbk-cappuccino-emulator).
 
 ## Showcase
 
 | White and black units, front | White and black units, rear | White unit, front | Black unit, front |
 | :---: | :---: | :---: | :---: |
-| <a href="validation/hero_dual_front.png"><img src="validation/hero_dual_front.png" width="240" alt="White and black units, front"></a> | <a href="validation/hero_dual_back.png"><img src="validation/hero_dual_back.png" width="240" alt="White and black units, rear"></a> | <a href="validation/white_front.png"><img src="validation/white_front.png" width="240" alt="White unit, front"></a> | <a href="validation/black_front.png"><img src="validation/black_front.png" width="240" alt="Black unit, front"></a> |
+| <a href="docs/assets/hero_dual_front.png"><img src="docs/assets/hero_dual_front.png" width="240" alt="White and black units, front"></a> | <a href="docs/assets/hero_dual_back.png"><img src="docs/assets/hero_dual_back.png" width="240" alt="White and black units, rear"></a> | <a href="docs/assets/white_front.png"><img src="docs/assets/white_front.png" width="240" alt="White unit, front"></a> | <a href="docs/assets/black_front.png"><img src="docs/assets/black_front.png" width="240" alt="Black unit, front"></a> |
 
 | White keypad close-up | Black keypad close-up | White bottom ports | Bottom port panel |
 | :---: | :---: | :---: | :---: |
-| <a href="validation/white_keypad_macro.png"><img src="validation/white_keypad_macro.png" width="240" alt="White keypad close-up"></a> | <a href="validation/black_keypad_macro.png"><img src="validation/black_keypad_macro.png" width="240" alt="Black keypad close-up"></a> | <a href="validation/white_bottom.png"><img src="validation/white_bottom.png" width="240" alt="White bottom ports"></a> | <a href="validation/dual_back_bottom_check.png"><img src="validation/dual_back_bottom_check.png" width="240" alt="Bottom port panel"></a> |
+| <a href="docs/assets/white_keypad_macro.png"><img src="docs/assets/white_keypad_macro.png" width="240" alt="White keypad close-up"></a> | <a href="docs/assets/black_keypad_macro.png"><img src="docs/assets/black_keypad_macro.png" width="240" alt="Black keypad close-up"></a> | <a href="docs/assets/white_bottom.png"><img src="docs/assets/white_bottom.png" width="240" alt="White bottom ports"></a> | <a href="docs/assets/dual_back_bottom_check.png"><img src="docs/assets/dual_back_bottom_check.png" width="240" alt="Bottom port panel"></a> |
 
-All images are renders produced by `render_validation.py`. The white unit is powered on; the black unit is powered off. The `compare_*.png` boards place retail photos beside renders for comparison of proportions and details.
+All images above are renders produced by `render_validation.py` and synced to `docs/assets/`. The white unit is powered on; the black unit is powered off. When local reference photos exist in `assets/references/`, the script also generates `compare_*.png` side-by-side boards inside the local-only `validation/` directory.
 
 ## Overview
 
-The model is intended primarily for the bbk-cappuccino frontend. The frontend can load `i518.blend` directly, or use only the textures in `textures/` and the renders in `validation/`. Both colorways share one set of build parameters, so colorway or camera changes do not require remodeling.
+The model is intended primarily for the bbk-cappuccino frontend. The frontend can load `i518.blend` directly, or use only the textures in `textures/` and the preview renders in `docs/assets/`. Both colorways share one set of build parameters, so colorway or camera changes do not require remodeling.
 
 The model also serves as a visual archive of the physical device. The i518 is out of production, and physical units will continue to age. Dimensions, keys, and ports are measured from retail photos and checked against side-by-side renders.
 
@@ -77,9 +78,9 @@ The script sets `FONTCONFIG_FILE` to `assets/fonts/fonts.conf`, restricting font
 
 `build_i518.py` also generates the studio scene: a `1.2 m` backdrop, six rectangular area lights, AgX color management, and the Medium High Contrast look. Cycles uses `12` maximum bounces, with transmission and transparent bounces also set to `12`, to prevent the clear caps and front glass from rendering black under a low bounce budget.
 
-The render device is probed in the order CUDA, OptiX, CPU; a non-CPU device enables GPU rendering, otherwise CPU is used. `render_validation.py` renders 17 camera views at `64` samples with OpenImageDenoise, using lenses from `68–100 mm` and showing only the required colorway per view. Pillow then composes 5 photo comparison boards and 1 showcase sheet.
+The render device is probed in the order CUDA, OptiX, CPU; a non-CPU device enables GPU rendering, otherwise CPU is used. `render_validation.py` renders 17 camera views into the local `validation/` directory at `64` samples with OpenImageDenoise, using lenses from `68–100 mm` and showing only the required colorway per view, and syncs the 8 README preview renders into `docs/assets/`. When local reference photos exist in `assets/references/`, Pillow also composes 5 photo comparison boards and 1 showcase sheet in `validation/`; missing reference photos skip the comparison boards cleanly.
 
-Board labels use Noto Sans CJK, with Liberation Sans as fallback; both fonts are bundled with the repository.
+Board labels use Noto Sans SC Bold, with Liberation Sans Bold as fallback; both fonts are bundled with the repository.
 
 ## Model Contents
 
@@ -98,15 +99,16 @@ Board labels use Noto Sans CJK, with Liberation Sans as fallback; both fonts are
 - `i518.blend`: Blender scene with both colorways, lights, and cameras; textures are packed into the file.
 - `scripts/build_i518.py`: Builds the model, materials, lights, and cameras.
 - `scripts/generate_textures.py`: Generates the 13 textures with Cairo.
-- `scripts/render_validation.py`: Renders the camera views and composes the comparison boards.
+- `scripts/render_validation.py`: Renders local validation views, builds optional comparison boards, and syncs the 8 preview images to `docs/assets/`.
 - `textures/`: `T_i518_*.png` textures.
-- `assets/references/`: 43 retail-unit photos, grouped into white, black, and detail sets.
-- `assets/fonts/`: 7 font files plus `fonts.conf`.
-- `validation/`: 23 renders and comparison boards.
+- `docs/assets/`: 8 preview renders shown in the README (synced automatically by `render_validation.py`).
+- `assets/fonts/`: 3 SIL Open Font License 1.1 fonts (`LiberationSans-Regular.ttf`, `LiberationSans-Bold.ttf`, `NotoSansSC-Bold.otf`), `fonts.conf`, `OFL.txt`, and `NOTICE.txt`.
+- `assets/references/` (local-only, gitignored): Reference photos directory; not distributed in this repository.
+- `validation/` (local-only, gitignored): Full 17 camera renders, showcase sheet, and comparison boards; not distributed in this repository.
 - `.blender_project/project.toml`: Blender project metadata.
 - `AGENTS.md`, `.agents/skills/`: Collaboration rules and commit-message skills.
 - `README.md`, `README_en.md`: Chinese and English documentation.
-- `LICENSE`: Full GPL-2.0-only license text.
+- `LICENSE`, `LICENSES/`: Root GPLv2 text, plus full texts for `GPL-2.0-or-later`, `CC-BY-SA-4.0`, and `OFL-1.1`.
 
 ## Quick Start
 
@@ -139,7 +141,7 @@ Clears the previous `BBK_i518_White`, `BBK_i518_Black`, and `Studio_Lookdev` col
 blender --background i518.blend --python scripts/render_validation.py
 ```
 
-Writes 17 camera views and 6 boards to `validation/`, then restores the scene camera, resolution, and sampling settings.
+Writes 17 camera views and optional boards to the local `validation/` directory, syncs the 8 README preview renders into `docs/assets/`, then restores the scene camera, resolution, and sampling settings.
 
 After changing textures, run steps 1 → 2 → 3 in order. Replacing files in `textures/` does not update the textures packed in the `.blend`; rebuilding without re-rendering will not reveal visual regressions.
 
@@ -164,10 +166,10 @@ After changing textures, run steps 1 → 2 → 3 in order. Replacing files in `t
 | Single-colorway views | 4 images each for white and black: front, back, right side, bottom |
 | Detail macros | Keypad close-ups for both colorways, white left profile, angled screen, bottom 3/4, rear-bottom 3/4, dual-unit bottom check |
 | Dual hero views | `hero_dual_front.png`, `hero_dual_back.png` |
-| Photo comparisons | 5 boards covering the front, rear, keypad, screen side, and bottom |
+| Photo comparisons | 5 boards covering the front, rear, keypad, screen side, and bottom when `assets/references/` is present locally |
 | Showcase sheet | `hero_showcase.png` |
 
-All files are in `validation/` and use the `white_`, `black_`, `compare_`, or `hero_` prefix.
+Full local validation outputs reside in `validation/` (gitignored, not distributed in this repository) using the `white_`, `black_`, `compare_`, or `hero_` prefix; only the 8 preview renders used in the README are committed under `docs/assets/`.
 
 ## Relationship to bbk-cappuccino-emulator
 
@@ -183,14 +185,17 @@ Read `AGENTS.md` before modifying scripts or the model. Changes to Blender scrip
 
 ## Assets, Fonts & Copyright
 
-The photos in `assets/references/` are used only for dimension measurement, color sampling, and render comparison. Copyright remains with the original photographers or rights holders, and they are not covered by this repository's license.
-
-The fonts in `assets/fonts/` follow their upstream licenses: Noto Sans CJK and Liberation use the SIL Open Font License, FreeSans uses the GPL with a font-embedding exception, and DejaVu uses a Bitstream Vera-style license. `MicrosoftYaHei.ttc` is a Microsoft-supplied font; the bundled copy is used only for local texture generation. Replace it with an open font or obtain the appropriate license before redistribution or commercial use.
-
-BBK, SRS, WOW HD, and their marks belong to their respective owners. This project is an independent reconstruction of a discontinued feature phone's appearance and has no affiliation, partnership, or authorization relationship with those companies.
-
-The repository contains no retail firmware, system images, or commercial assets; it contains only modeling scripts, procedural textures, renders, and reference photos.
+- **Reference photos**: Third-party retail-unit photos are used locally only for dimension measurement, color sampling, and comparison; they are **not distributed** in this repository (`assets/references/` and `validation/` are gitignored).
+- **Fonts**: `assets/fonts/` bundles only 3 fonts under the **SIL Open Font License 1.1 (`OFL-1.1`)** (`LiberationSans-Regular.ttf`, `LiberationSans-Bold.ttf`, and `NotoSansSC-Bold.otf`), with full license text and upstream copyright notices in [assets/fonts/OFL.txt](assets/fonts/OFL.txt) and [assets/fonts/NOTICE.txt](assets/fonts/NOTICE.txt).
+- **Trademarks**: BBK, SRS, WOW HD, and their marks belong to their respective owners. Open-source licenses in this repository cover only copyright in the original scripts and 3D/texture assets and do not grant any trademark rights; this project is an independent reconstruction of a discontinued feature phone's appearance and has no affiliation, partnership, or authorization relationship with those companies.
+- **Clean distribution**: The repository contains no retail firmware, system images, commercial fonts, or third-party copyrighted photos.
 
 ## License
 
-Copyright (C) 2026 IceTeacher. This repository is released under the GNU General Public License v2.0 (GPL-2.0-only), consistent with [bbk-cappuccino-emulator](https://github.com/rainafter-labs/bbk-cappuccino-emulator). Modification and redistribution are permitted, but derivative works must remain GPL-2.0-only with source available and the copyright and license notices retained. The full text is in [LICENSE](LICENSE). Reference photos and fonts are not covered by the GPL and remain under their own terms.
+Copyright (C) 2026 IceTeacher. This repository uses layered open-source licensing by asset type (full texts in [LICENSE](LICENSE) and `LICENSES/`):
+
+| Scope | License (SPDX) | Notes |
+| --- | --- | --- |
+| `scripts/` (modeling, texture, and render scripts) | `GPL-2.0-or-later` | Compatible with both Blender 5.3 (`GPL-3.0-or-later`) and [bbk-cappuccino-emulator](https://github.com/rainafter-labs/bbk-cappuccino-emulator) (`GPL-2.0-only`); see [LICENSES/GPL-2.0-or-later.txt](LICENSES/GPL-2.0-or-later.txt) |
+| `i518.blend`, `textures/`, `docs/assets/` (original 3D model, textures, and renders) | `CC-BY-SA-4.0 OR GPL-2.0-or-later` | Dual-licensed: reuse under Creative Commons Attribution-ShareAlike 4.0 ([LICENSES/CC-BY-SA-4.0.txt](LICENSES/CC-BY-SA-4.0.txt)) for 3D/design workflows, or under `GPL-2.0-or-later` for emulator/code integration |
+| `assets/fonts/` (bundled third-party fonts) | `OFL-1.1` | Independent aggregated components governed by SIL Open Font License 1.1, not relicensed under the GPL; see [LICENSES/OFL-1.1.txt](LICENSES/OFL-1.1.txt) and [assets/fonts/NOTICE.txt](assets/fonts/NOTICE.txt) |

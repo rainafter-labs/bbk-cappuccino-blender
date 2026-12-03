@@ -3,32 +3,33 @@
 [![Blender](https://img.shields.io/badge/Blender-5.3%2B-E87D0D?logo=blender&logoColor=white)](#快速开始)
 [![Scale](https://img.shields.io/badge/Scale-1%3A1-6b7280)](#尺寸与坐标约定)
 [![Render](https://img.shields.io/badge/Render-Cycles-2f6f9f)](#渲染与对照)
-[![License: GPL-2.0-only](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](#许可证)
+[![Scripts: GPL-2.0-or-later](https://img.shields.io/badge/Scripts-GPL--2.0--or--later-blue.svg)](#许可证)
+[![Assets: CC-BY-SA-4.0 / GPL-2.0-or-later](https://img.shields.io/badge/Assets-CC--BY--SA--4.0%20%2F%20GPL--2.0--or--later-green.svg)](#许可证)
 [![English README](https://img.shields.io/badge/README-English-blue)](README_en.md)
 
 简体中文 | [English](README_en.md)
 
-本仓库提供 **bbk-cappuccino** 系列中 BBK i518 音乐手机的 Blender 模型、材质、程序化纹理与验证渲染，供系列前端加载与使用。
+本仓库提供 **bbk-cappuccino** 系列中 BBK i518 音乐手机的 Blender 模型、材质、程序化纹理与预览渲染图，供系列前端加载与使用。
 
 模型按实机尺寸制作，机身 `47 × 113 × 13.6 mm`，屏幕显示区 `38 × 50 mm`。机身、按键、底部接口与背面细节均依据实机照片测量；`scripts/` 中的脚本负责生成纹理、重建模型并输出渲染图。
 
-> 本仓库仅维护手机外观资产，包括模型、材质、纹理与渲染图。固件、设备模拟与交互前端不在本仓库范围内，详见[与 bbk-cappuccino-emulator 的关系](#与-bbk-cappuccino-emulator-的关系)。
+> 本仓库仅维护手机外观资产，包括模型、材质、纹理与预览渲染图。固件、设备模拟与交互前端不在本仓库范围内，详见[与 bbk-cappuccino-emulator 的关系](#与-bbk-cappuccino-emulator-的关系)。
 
 ## 效果预览
 
 | 白色与黑色机型（正面） | 白色与黑色机型（背面） | 白色机型正面 | 黑色机型正面 |
 | :---: | :---: | :---: | :---: |
-| <a href="validation/hero_dual_front.png"><img src="validation/hero_dual_front.png" width="240" alt="白色与黑色机型正面"></a> | <a href="validation/hero_dual_back.png"><img src="validation/hero_dual_back.png" width="240" alt="白色与黑色机型背面"></a> | <a href="validation/white_front.png"><img src="validation/white_front.png" width="240" alt="白色机型正面"></a> | <a href="validation/black_front.png"><img src="validation/black_front.png" width="240" alt="黑色机型正面"></a> |
+| <a href="docs/assets/hero_dual_front.png"><img src="docs/assets/hero_dual_front.png" width="240" alt="白色与黑色机型正面"></a> | <a href="docs/assets/hero_dual_back.png"><img src="docs/assets/hero_dual_back.png" width="240" alt="白色与黑色机型背面"></a> | <a href="docs/assets/white_front.png"><img src="docs/assets/white_front.png" width="240" alt="白色机型正面"></a> | <a href="docs/assets/black_front.png"><img src="docs/assets/black_front.png" width="240" alt="黑色机型正面"></a> |
 
 | 白色键盘特写 | 黑色键盘特写 | 白色底部接口 | 底部接口面板 |
 | :---: | :---: | :---: | :---: |
-| <a href="validation/white_keypad_macro.png"><img src="validation/white_keypad_macro.png" width="240" alt="白色键盘特写"></a> | <a href="validation/black_keypad_macro.png"><img src="validation/black_keypad_macro.png" width="240" alt="黑色键盘特写"></a> | <a href="validation/white_bottom.png"><img src="validation/white_bottom.png" width="240" alt="白色底部接口"></a> | <a href="validation/dual_back_bottom_check.png"><img src="validation/dual_back_bottom_check.png" width="240" alt="底部接口面板"></a> |
+| <a href="docs/assets/white_keypad_macro.png"><img src="docs/assets/white_keypad_macro.png" width="240" alt="白色键盘特写"></a> | <a href="docs/assets/black_keypad_macro.png"><img src="docs/assets/black_keypad_macro.png" width="240" alt="黑色键盘特写"></a> | <a href="docs/assets/white_bottom.png"><img src="docs/assets/white_bottom.png" width="240" alt="白色底部接口"></a> | <a href="docs/assets/dual_back_bottom_check.png"><img src="docs/assets/dual_back_bottom_check.png" width="240" alt="底部接口面板"></a> |
 
-以上图片均为 `render_validation.py` 输出的渲染图。白色机型为亮屏状态，黑色机型为熄屏状态。`compare_*.png` 将实机照片与渲染图并排排列，用于核对比例与细节。
+以上图片均为 `render_validation.py` 输出并同步至 `docs/assets/` 的预览渲染图。白色机型为亮屏状态，黑色机型为熄屏状态。若本地存在 `assets/references/` 参考照片，脚本还会在仅本地保留的 `validation/` 目录额外合成 `compare_*.png` 实机对照板。
 
 ## 概述
 
-模型主要面向 bbk-cappuccino 系列前端，可直接加载 `i518.blend`，也可单独使用 `textures/` 中的纹理与 `validation/` 中的渲染图。白色与黑色机型共用同一套构建参数，换色或调整镜头无需重新建模。
+模型主要面向 bbk-cappuccino 系列前端，可直接加载 `i518.blend`，也可单独使用 `textures/` 中的纹理与 `docs/assets/` 中的预览渲染图。白色与黑色机型共用同一套构建参数，换色或调整镜头无需重新建模。
 
 模型同时用于 i518 的外观存档。该机型已停产，实体设备会持续老化；模型依据实机照片逐项测量，并通过渲染与照片的并排对照核对尺寸、按键与接口。
 
@@ -77,9 +78,9 @@ flowchart LR
 
 `build_i518.py` 同时生成摄影棚场景：`1.2 m` 背景板、六盏矩形面积灯、AgX 色彩管理与 Medium High Contrast look。Cycles 的最大反弹次数为 `12`，透射与透明反弹同为 `12`，以避免透明键帽与前玻璃在低反弹预算下发黑。
 
-渲染设备按 CUDA、OptiX、CPU 的顺序探测；存在非 CPU 设备时启用 GPU，否则使用 CPU。`render_validation.py` 以 `64` 采样与 OpenImageDenoise 渲染 17 张机位图，镜头焦距覆盖 `68–100 mm`，每个镜头仅显示所需配色。随后使用 Pillow 合成 5 张照片对照板与 1 张展示板。
+渲染设备按 CUDA、OptiX、CPU 的顺序探测；存在非 CPU 设备时启用 GPU，否则使用 CPU。`render_validation.py` 以 `64` 采样与 OpenImageDenoise 在本地 `validation/` 目录渲染 17 张机位图，镜头焦距覆盖 `68–100 mm`，每个镜头仅显示所需配色，并同步 8 张预览图至 `docs/assets/`。若本地 `assets/references/` 存在参考照片，Pillow 会额外在 `validation/` 合成 5 张照片对照板与 1 张展示板；缺少参考照片时自动跳过对照板。
 
-对照板标签优先使用 Noto Sans CJK，缺失时回退 Liberation Sans；两种字体均随仓库提供。
+对照板标签优先使用 Noto Sans SC Bold，缺失时回退 Liberation Sans Bold；两种字体均随仓库提供。
 
 ## 模型组成
 
@@ -98,15 +99,16 @@ flowchart LR
 - `i518.blend`：Blender 场景，包含两种配色、灯光与相机；纹理已打包进文件。
 - `scripts/build_i518.py`：生成模型、材质、灯光与相机。
 - `scripts/generate_textures.py`：使用 Cairo 生成 13 张纹理。
-- `scripts/render_validation.py`：渲染机位图并合成对照板。
+- `scripts/render_validation.py`：输出本地验证渲染、按需合成对照板，并同步 8 张预览图至 `docs/assets/`。
 - `textures/`：`T_i518_*.png` 纹理。
-- `assets/references/`：43 张实机照片，分为白色、黑色与细节三组。
-- `assets/fonts/`：7 个字体文件与 `fonts.conf`。
-- `validation/`：23 张渲染图与对照板。
+- `docs/assets/`：README 中展示的 8 张预览渲染图（由 `render_validation.py` 自动同步）。
+- `assets/fonts/`：3 个 SIL Open Font License 1.1 开源字体（`LiberationSans-Regular.ttf`、`LiberationSans-Bold.ttf`、`NotoSansSC-Bold.otf`）、`fonts.conf`、`OFL.txt` 与 `NOTICE.txt`。
+- `assets/references/`（仅本地，已 `.gitignore`）：参考照片目录，不随仓库分发。
+- `validation/`（仅本地，已 `.gitignore`）：完整 17 张机位图、展示板与对照板输出目录，不随仓库分发。
 - `.blender_project/project.toml`：Blender 项目信息。
 - `AGENTS.md`、`.agents/skills/`：协作规范与提交信息技能。
 - `README.md`、`README_en.md`：中英文说明。
-- `LICENSE`：GPL-2.0-only 许可证全文。
+- `LICENSE`、`LICENSES/`：项目根目录 GPLv2 许可证，以及 `GPL-2.0-or-later`、`CC-BY-SA-4.0` 与 `OFL-1.1` 完整文本。
 
 ## 快速开始
 
@@ -139,7 +141,7 @@ blender --background --python scripts/build_i518.py
 blender --background i518.blend --python scripts/render_validation.py
 ```
 
-向 `validation/` 输出 17 张机位图与 6 张合成图。渲染结束后恢复场景的相机、分辨率与采样设置。
+向本地 `validation/` 输出 17 张机位图、按需合成对照板，并将 README 引用的 8 张预览图同步至 `docs/assets/`。渲染结束后恢复场景的相机、分辨率与采样设置。
 
 修改纹理后，应按 1 → 2 → 3 的顺序重新执行。仅替换 `textures/` 中的文件不会更新 `.blend` 内已打包的纹理；仅重建模型而不重新渲染，则无法发现视觉回归。
 
@@ -164,10 +166,10 @@ blender --background i518.blend --python scripts/render_validation.py
 | 单色整机 | 白色与黑色各 4 张：正面、背面、右侧、底部 |
 | 细节特写 | 两种配色的键盘微距、白色左侧面、屏幕斜视、底部 3/4、背面 3/4、双机底部检查 |
 | 双机主视觉 | `hero_dual_front.png`、`hero_dual_back.png` |
-| 照片对照 | 5 张，覆盖正面、背面、键盘、屏幕侧面与底部 |
+| 照片对照 | 本地存在 `assets/references/` 时生成 5 张，覆盖正面、背面、键盘、屏幕侧面与底部 |
 | 展示板 | `hero_showcase.png` |
 
-文件均位于 `validation/`，文件名前缀为 `white_`、`black_`、`compare_` 或 `hero_`。
+完整验证图位于本地 `validation/`（已忽略，不随仓库提交），文件名前缀为 `white_`、`black_`、`compare_` 或 `hero_`；仓库仅在 `docs/assets/` 保留 README 展示所需的 8 张预览渲染图。
 
 ## 与 bbk-cappuccino-emulator 的关系
 
@@ -183,14 +185,17 @@ blender --background i518.blend --python scripts/render_validation.py
 
 ## 素材、字体与版权
 
-`assets/references/` 中的照片仅用于尺寸测量、取色与渲染对照，版权归原拍摄者或权利人所有，不包含在本仓库的授权范围内。
-
-`assets/fonts/` 中的字体分别遵循其上游许可证：Noto Sans CJK 与 Liberation 使用 SIL Open Font License，FreeSans 使用 GPL 加字体嵌入例外，DejaVu 使用 Bitstream Vera 系许可。`MicrosoftYaHei.ttc` 为微软随附字体，仓库内副本仅用于本地纹理生成；再分发或商用前，应替换为开源字体或取得相应授权。
-
-文中提及的 BBK、SRS、WOW HD 等名称与标识归各自权利人所有。本项目为对已停产功能机外观的独立复原，与上述厂商不存在隶属、合作或授权关系。
-
-仓库不包含原厂固件、系统镜像或商业素材，仅包含建模脚本、程序化纹理、渲染图与参考照片。
+- **参考照片**：第三方实机参考照片仅在本地用于尺寸测量、取色与对照，**不随本仓库分发**（`assets/references/` 与 `validation/` 均已加入 `.gitignore`）。
+- **字体**：`assets/fonts/` 仅随仓库打包 3 个遵循 **SIL Open Font License 1.1（OFL-1.1）** 的开源字体（`LiberationSans-Regular.ttf`、`LiberationSans-Bold.ttf` 与 `NotoSansSC-Bold.otf`），完整许可与上游版权声明见 [assets/fonts/OFL.txt](assets/fonts/OFL.txt) 与 [assets/fonts/NOTICE.txt](assets/fonts/NOTICE.txt)。
+- **商标声明**：文中及模型表面提及的 BBK、SRS、WOW HD 等名称与标识归各自权利人所有。本仓库开源许可仅涵盖作者原创代码与三维/纹理作品的著作权，不授予上述第三方商标的任何许可；本项目为对已停产功能机外观的独立复原，与上述厂商不存在隶属、合作或授权关系。
+- **纯净内容**：仓库不包含原厂固件、系统镜像、商业字体或第三方版权照片。
 
 ## 许可证
 
-Copyright (C) 2026 IceTeacher。本仓库采用 GNU General Public License v2.0（GPL-2.0-only）发布，与 [bbk-cappuccino-emulator](https://github.com/rainafter-labs/bbk-cappuccino-emulator) 一致。使用者可修改与再分发，但衍生作品须继续以 GPL-2.0-only 公开源代码，并保留版权与许可声明。完整文本见 [LICENSE](LICENSE)。参考照片与字体不适用 GPL，仍受各自版权约束。
+Copyright (C) 2026 IceTeacher。本仓库按资产类型采用分层开源许可（完整文本见 [LICENSE](LICENSE) 与 `LICENSES/` 目录）：
+
+| 范围 | 许可证（SPDX） | 说明 |
+| --- | --- | --- |
+| `scripts/`（建模、纹理与渲染脚本） | `GPL-2.0-or-later` | 兼顾与 Blender 5.3（`GPL-3.0-or-later`）及 [bbk-cappuccino-emulator](https://github.com/rainafter-labs/bbk-cappuccino-emulator)（`GPL-2.0-only`）的双向兼容性，全文见 [LICENSES/GPL-2.0-or-later.txt](LICENSES/GPL-2.0-or-later.txt) |
+| `i518.blend`、`textures/`、`docs/assets/`（原创模型、纹理与渲染图） | `CC-BY-SA-4.0 OR GPL-2.0-or-later` | 双重许可：可按知识共享署名-相同方式共享 4.0 协议（[LICENSES/CC-BY-SA-4.0.txt](LICENSES/CC-BY-SA-4.0.txt)）用于三维/设计复用，或按 `GPL-2.0-or-later` 与模拟器/代码仓库集成 |
+| `assets/fonts/`（随仓库打包的第三方字体） | `OFL-1.1` | 独立第三方聚合组件，仍受上游 SIL Open Font License 1.1 约束，不可并入 GPL 重新授权，详见 [LICENSES/OFL-1.1.txt](LICENSES/OFL-1.1.txt) 与 [assets/fonts/NOTICE.txt](assets/fonts/NOTICE.txt) |
