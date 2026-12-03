@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Render multi-angle Cycles CUDA GPU v2 views and build 6 side-by-side comparison boards against 细节/."""
+"""Render multi-angle Cycles CUDA GPU v2 views and build comparison boards against details/."""
 
 import os
+from pathlib import Path
+
 import bpy
 from mathutils import Matrix, Vector
 from PIL import Image, ImageDraw, ImageFont
 
-BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-VAL_DIR = os.path.join(BASE_DIR, "validation")
-REF_DIR = "/home/IceTeacher/Downloads/Temp/BBK-i518/图片素材"
-DET_DIR = os.path.join(REF_DIR, "细节")
+BASE_DIR = Path(__file__).resolve().parent.parent
+VAL_DIR = BASE_DIR / "validation"
+REF_DIR = BASE_DIR / "assets" / "references"
+DET_DIR = REF_DIR / "details"
+FONT_DIR = BASE_DIR / "assets" / "fonts"
 os.makedirs(VAL_DIR, exist_ok=True)
 
 
@@ -83,7 +86,7 @@ def render_validation_views(samples: int = 64):
             bg_node.inputs["Strength"].default_value = 0.25
         scene.render.resolution_x, scene.render.resolution_y = res
         _aim_camera(cam, loc, target, lens=lens, up_hint=up_hint)
-        scene.render.filepath = os.path.join(VAL_DIR, filename)
+        scene.render.filepath = str(VAL_DIR / filename)
         bpy.ops.render.render(write_still=True)
         if dark_bg and bg_node:
             bg_node.inputs["Color"].default_value = orig_bg_col
@@ -95,7 +98,7 @@ def render_validation_views(samples: int = 64):
         render_shot(f"{variant}_back.png", (760, 1080), (ox, +0.31, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
         render_shot(f"{variant}_right.png", (620, 1080), (ox + 0.30, 0.0, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
         render_shot(f"{variant}_bottom.png", (960, 680), (ox, +0.010, -0.118), (ox, 0.000, 0.0), 100.0, sw, sb, False, True)
-        # Oblique keypad + unified softkey crystal cap macro matching 细节/8.jpg!
+        # Oblique keypad + unified softkey crystal cap macro matching details/8.jpg!
         render_shot(
             f"{variant}_keypad_macro.png", (900, 675),
             (ox - 0.036, -0.072, -0.002), (ox + 0.001, -0.0068, 0.0245),
@@ -110,14 +113,14 @@ def render_validation_views(samples: int = 64):
         lens=85.0, show_w=True, show_b=True, show_floor=True, bot_fill=True,
     )
 
-    # White left (-X) dark-backdrop side profile matching 细节/3.jpg!
+    # White left (-X) dark-backdrop side profile matching details/3.jpg!
     render_shot(
         "white_left_profile.png", (760, 1080),
         (-0.30, 0.0, 0.0565), (0.0, 0.0, 0.0565),
         lens=85.0, show_w=True, show_b=False, show_floor=False, bot_fill=False, dark_bg=True,
     )
 
-    # Detail angle shots for White matching 细节/4.jpg, 5.jpg, 9.jpg!
+    # Detail angle shots for White matching details/4.jpg, 5.jpg, 9.jpg!
     render_shot(
         "white_screen_angle.png", (900, 675),
         (-0.095, -0.155, -0.025), (0.000, 0.0, 0.056),
@@ -168,14 +171,10 @@ def _fit_panel(img: Image.Image, target_w: int, target_h: int, bg=(24, 25, 28)) 
 
 
 def _load_font(size: int):
-    for fp in [
-        "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
-        "/usr/share/fonts/TTF/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
-    ]:
-        if os.path.exists(fp):
+    for fp in [FONT_DIR / "NotoSansCJK-Bold.ttc", FONT_DIR / "LiberationSans-Bold.ttf"]:
+        if fp.exists():
             try:
-                return ImageFont.truetype(fp, size)
+                return ImageFont.truetype(str(fp), size)
             except Exception:
                 pass
     return ImageFont.load_default()
@@ -218,10 +217,10 @@ def build_comparison_sheet(panels: list, cols: int, out_name: str, cell_w: int =
 def compose_all_sheets():
     build_comparison_sheet(
         [
-            ("REF White Front (细节/1.jpg)", os.path.join(DET_DIR, "1.jpg"), 0),
-            ("RENDER White Front (85mm)", os.path.join(VAL_DIR, "white_front.png"), 0),
-            ("REF Black Front (黑色/11.webp)", os.path.join(REF_DIR, "黑色", "11.webp"), 0),
-            ("RENDER Black Front (85mm)", os.path.join(VAL_DIR, "black_front.png"), 0),
+            ("REF White Front (details/1.jpg)", str(DET_DIR / "1.jpg"), 0),
+            ("RENDER White Front (85mm)", str(VAL_DIR / "white_front.png"), 0),
+            ("REF Black Front (black/11.webp)", str(REF_DIR / "black" / "11.webp"), 0),
+            ("RENDER Black Front (85mm)", str(VAL_DIR / "black_front.png"), 0),
         ],
         cols=4,
         out_name="compare_front_detail.png",
@@ -232,10 +231,10 @@ def compose_all_sheets():
 
     build_comparison_sheet(
         [
-            ("REF White Back (细节/2.jpg)", os.path.join(DET_DIR, "2.jpg"), 0),
-            ("RENDER White Back (85mm)", os.path.join(VAL_DIR, "white_back.png"), 0),
-            ("REF Black Back (黑色/2.webp)", os.path.join(REF_DIR, "黑色", "2.webp"), 0),
-            ("RENDER Black Back (85mm)", os.path.join(VAL_DIR, "black_back.png"), 0),
+            ("REF White Back (details/2.jpg)", str(DET_DIR / "2.jpg"), 0),
+            ("RENDER White Back (85mm)", str(VAL_DIR / "white_back.png"), 0),
+            ("REF Black Back (black/2.webp)", str(REF_DIR / "black" / "2.webp"), 0),
+            ("RENDER Black Back (85mm)", str(VAL_DIR / "black_back.png"), 0),
         ],
         cols=4,
         out_name="compare_back_detail.png",
@@ -246,9 +245,9 @@ def compose_all_sheets():
 
     build_comparison_sheet(
         [
-            ("REF Crystal Keypad & Unified Softkeys (细节/8.jpg)", os.path.join(DET_DIR, "8.jpg"), 0),
-            ("RENDER White Crystal Keypad Macro", os.path.join(VAL_DIR, "white_keypad_macro.png"), 0),
-            ("RENDER Black Crystal Keypad Macro", os.path.join(VAL_DIR, "black_keypad_macro.png"), 0),
+            ("REF Crystal Keypad & Unified Softkeys (details/8.jpg)", str(DET_DIR / "8.jpg"), 0),
+            ("RENDER White Crystal Keypad Macro", str(VAL_DIR / "white_keypad_macro.png"), 0),
+            ("RENDER Black Crystal Keypad Macro", str(VAL_DIR / "black_keypad_macro.png"), 0),
         ],
         cols=3,
         out_name="compare_keypad_macro.png",
@@ -259,10 +258,10 @@ def compose_all_sheets():
 
     build_comparison_sheet(
         [
-            ("REF Side Protruding Keys (细节/3.jpg)", os.path.join(DET_DIR, "3.jpg"), 0),
-            ("RENDER White Left Profile (-X Tight Seams)", os.path.join(VAL_DIR, "white_left_profile.png"), 0),
-            ("REF Non-Laminated Screen (白色/18.webp)", os.path.join(REF_DIR, "白色", "18.webp"), 0),
-            ("RENDER White Non-Laminated Screen", os.path.join(VAL_DIR, "white_screen_angle.png"), 0),
+            ("REF Side Protruding Keys (details/3.jpg)", str(DET_DIR / "3.jpg"), 0),
+            ("RENDER White Left Profile (-X Tight Seams)", str(VAL_DIR / "white_left_profile.png"), 0),
+            ("REF Non-Laminated Screen (white/18.webp)", str(REF_DIR / "white" / "18.webp"), 0),
+            ("RENDER White Non-Laminated Screen", str(VAL_DIR / "white_screen_angle.png"), 0),
         ],
         cols=4,
         out_name="compare_screen_side.png",
@@ -273,14 +272,14 @@ def compose_all_sheets():
 
     build_comparison_sheet(
         [
-            ("REF White Bottom (白色/8.webp)", os.path.join(REF_DIR, "白色", "8.webp"), -90),
-            ("RENDER White Straight Bottom (Z=0)", os.path.join(VAL_DIR, "white_bottom.png"), 0),
-            ("REF Black Bottom (黑色/6.webp)", os.path.join(REF_DIR, "黑色", "6.webp"), 0),
-            ("RENDER Black Straight Bottom (Z=0)", os.path.join(VAL_DIR, "black_bottom.png"), 0),
-            ("REF Bottom Port Profile (细节/5.jpg)", os.path.join(DET_DIR, "5.jpg"), 0),
-            ("RENDER White Bottom 3/4 Front", os.path.join(VAL_DIR, "white_bottom_front34.png"), 0),
-            ("REF Rear Bottom U-Bay (细节/9.jpg)", os.path.join(DET_DIR, "9.jpg"), 0),
-            ("RENDER White Rear-Bottom 3/4", os.path.join(VAL_DIR, "white_back_bottom34.png"), 0),
+            ("REF White Bottom (white/8.webp)", str(REF_DIR / "white" / "8.webp"), -90),
+            ("RENDER White Straight Bottom (Z=0)", str(VAL_DIR / "white_bottom.png"), 0),
+            ("REF Black Bottom (black/6.webp)", str(REF_DIR / "black" / "6.webp"), 0),
+            ("RENDER Black Straight Bottom (Z=0)", str(VAL_DIR / "black_bottom.png"), 0),
+            ("REF Bottom Port Profile (details/5.jpg)", str(DET_DIR / "5.jpg"), 0),
+            ("RENDER White Bottom 3/4 Front", str(VAL_DIR / "white_bottom_front34.png"), 0),
+            ("REF Rear Bottom U-Bay (details/9.jpg)", str(DET_DIR / "9.jpg"), 0),
+            ("RENDER White Rear-Bottom 3/4", str(VAL_DIR / "white_back_bottom34.png"), 0),
         ],
         cols=4,
         out_name="compare_bottom_detail.png",

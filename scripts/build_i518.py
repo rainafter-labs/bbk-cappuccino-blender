@@ -2,7 +2,7 @@
 """Parametric, verifiable Blender 5.3 modeling script (v3) for BBK i518 (White & Black).
 
 All dimensions in meters (1 Blender unit = 1 meter), derived from 113.0 x 47.0 x 13.6 mm
-official specifications and photogrammetric measurements of all 细节/白色/黑色 reference photos.
+official specifications and photogrammetric measurements of all details/white/black reference photos.
 
 Key v3 structural refinements:
 1. Conformal BottomPortPlate sliced directly from the pebble back-shell master (flush Z=0.25 mm
@@ -91,7 +91,7 @@ SPK_TILT_RAD = math.radians(+21.0)  # Downward-right slope in rear view collinea
 GRIP_CX, GRIP_CZ = 0.0 * MM, 10.65 * MM
 GRIP_W, GRIP_H = 10.20 * MM, 1.15 * MM
 
-# Bottom Charging & Audio Bay (白色/8.webp, 黑色/6.webp, 白色/17.webp, 细节/2.jpg,5.jpg,9.jpg calibrated)
+# Bottom Charging & Audio Bay (white/8.webp, black/6.webp, white/17.webp, details/2.jpg,5.jpg,9.jpg calibrated)
 Z_SHELL_BOT = 0.25 * MM  # Outer shell/midframe/plate floor flush at Z=0.25 mm; 3.5mm boss arches to Z=0.00
 UBAY_HW_OUTER = 16.65 * MM
 UBAY_Y_BACK_OUTER = 4.90 * MM
@@ -906,7 +906,7 @@ def build_dpad_assembly(prefix: str, col, mats: dict, is_black: bool) -> list:
 
 
 def build_camera_module(prefix: str, col, mats: dict) -> list:
-    """Build multi-layer rear camera module matching 细节/2.jpg & 9.jpg."""
+    """Build multi-layer rear camera module matching details/2.jpg & 9.jpg."""
     objs = []
     segs = 56
 
@@ -1204,7 +1204,7 @@ def _make_crystal_keycap_mat(name: str, is_black: bool) -> bpy.types.Material:
 
 
 def _make_perforated_mesh_mat(name: str, is_black: bool) -> bpy.types.Material:
-    """Fine acoustic perforation dot mesh matching 细节/2.jpg with subtle bump depth."""
+    """Fine acoustic perforation dot mesh matching details/2.jpg with subtle bump depth."""
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")

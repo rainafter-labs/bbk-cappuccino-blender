@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate vector-grade high-resolution 2D textures for BBK i518 (White & Black).
 
-Calibrated against studio macro photography (细节/1.jpg, 2.jpg, 8.jpg, 9.jpg):
+Calibrated against studio macro photography (details/1.jpg, 2.jpg, 8.jpg, 9.jpg):
 - Front BBK logo: 8.38 x 1.80 mm centered at Z = 48.58 mm
 - Numeric Keypad: 37.20 x 21.90 mm (Z in [4.70..26.60]), 60 px/mm (2232x1314),
   slender italic geometric digits, Regular Italic sub-letters, filled calligraphic
@@ -16,6 +16,14 @@ Calibrated against studio macro photography (细节/1.jpg, 2.jpg, 8.jpg, 9.jpg):
 
 import math
 import os
+from pathlib import Path
+
+# Keep Cairo's font lookup inside the repository so texture generation does not
+# depend on the host machine's installed fonts.
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+FONT_DIR = PROJECT_DIR / "assets" / "fonts"
+os.environ["FONTCONFIG_FILE"] = str(FONT_DIR / "fonts.conf")
+
 import cairo
 
 OUT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "textures"))
@@ -106,7 +114,7 @@ def draw_bbk_logo(ctx: cairo.Context, cx: float, cy: float, width: float, height
 
 
 def draw_tech_digit(ctx: cairo.Context, digit: str, cx: float, cy: float, w: float, h: float, stroke_w: float) -> None:
-    """Draw BBK i518 slender squared-corner italic geometric digits matching 细节/8.jpg."""
+    """Draw BBK i518 slender squared-corner italic geometric digits matching details/8.jpg."""
     ctx.save()
     ctx.translate(cx, cy)
     ctx.transform(cairo.Matrix(1.0, 0.0, -0.18, 1.0, 0.0, 0.0))
@@ -203,7 +211,7 @@ def draw_tech_digit(ctx: cairo.Context, digit: str, cx: float, cy: float, w: flo
 
 
 def draw_stroke_symbol(ctx: cairo.Context, key: str, x: float, y: float, size: float) -> None:
-    """Draw authentic calligraphic Chinese five-stroke (笔画) shapes matching 细节/8.jpg."""
+    """Draw authentic calligraphic Chinese five-stroke (笔画) shapes matching details/8.jpg."""
     ctx.save()
     ctx.translate(x, y)
     s = size
@@ -215,7 +223,7 @@ def draw_stroke_symbol(ctx: cairo.Context, key: str, x: float, y: float, size: f
         ctx.curve_to(s * 0.22, s * 0.03, -s * 0.18, s * 0.07, -s * 0.58, s * 0.10)
         ctx.curve_to(-s * 0.64, s * 0.10, -s * 0.65, s * 0.05, -s * 0.62, s * 0.04)
         ctx.close_path()
-    elif key == "2":  # 丨 (slender vertical tilted -6 deg clockwise matching 细节/8.jpg)
+    elif key == "2":  # 丨 (slender vertical tilted -6 deg clockwise matching details/8.jpg)
         ctx.save()
         ctx.rotate(math.radians(-6.0))
         ctx.move_to(-s * 0.06, -s * 0.52)
@@ -255,7 +263,7 @@ def draw_stroke_symbol(ctx: cairo.Context, key: str, x: float, y: float, size: f
 
 
 def generate_front_logo() -> None:
-    """Generate front BBK faceplate graphic matching 细节/1.jpg (8.38 x 1.80 mm at Z=48.58 mm)."""
+    """Generate front BBK faceplate graphic matching details/1.jpg (8.38 x 1.80 mm at Z=48.58 mm)."""
     W, H = 1024, 2048
     px_per_mm_x = W / 47.0
     px_per_mm_y = H / 113.0
@@ -296,7 +304,7 @@ def generate_keypad_textures() -> None:
     ]
 
     for variant, ink in [
-        ("White", (0.42, 0.22, 0.12, 0.99)),   # Deepened caramel copper-bronze matching 细节/8.jpg
+        ("White", (0.42, 0.22, 0.12, 0.99)),   # Deepened caramel copper-bronze matching details/8.jpg
         ("Black", (0.86, 0.88, 0.90, 0.99)),
     ]:
         surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
@@ -402,7 +410,7 @@ def generate_keypad_textures() -> None:
 
 
 def _draw_sculpted_call_handset(ctx: cairo.Context, scale: float, slender: bool = False) -> None:
-    """Draw a slender curved phone handset silhouette matching 细节/1.jpg & 8.jpg (concave faces +X)."""
+    """Draw a slender curved phone handset silhouette matching details/1.jpg & 8.jpg (concave faces +X)."""
     s = scale
     w_mid = -0.05 * s if slender else -0.08 * s
     w_back = -0.20 * s if slender else -0.25 * s
@@ -502,7 +510,7 @@ def generate_nav_textures() -> None:
     S = 1024
     ppm_ok = S / 7.50
     for variant, col in [
-        ("White", (0.46, 0.27, 0.16, 0.97)),   # Warm copper-bronze matching 细节/8.jpg
+        ("White", (0.46, 0.27, 0.16, 0.97)),   # Warm copper-bronze matching details/8.jpg
         ("Black", (0.94, 0.46, 0.08, 0.98)),
     ]:
         surf_ok = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S)
@@ -527,7 +535,7 @@ def generate_nav_textures() -> None:
 
 def _draw_srs_vortex_emblem(ctx: cairo.Context, cx: float, cy: float, r_mm: float, ppm: float) -> None:
     """Draw the authentic SRS Labs orbital vortex emblem: tilted solid oval core +
-    two opposing tapered crescent wave swooshes tilted +32 deg matching 细节/2.jpg."""
+    two opposing tapered crescent wave swooshes tilted +32 deg matching details/2.jpg."""
     ctx.save()
     ctx.translate(cx, cy)
     R = r_mm * ppm
@@ -579,7 +587,7 @@ def _draw_tracked_text(ctx: cairo.Context, text: str, x0: float, y: float, track
 
 
 def generate_back_textures() -> None:
-    """Generate 2048x4096 back graphic covering 47.0x113.0 mm matching 细节/2.jpg & 9.jpg."""
+    """Generate 2048x4096 back graphic covering 47.0x113.0 mm matching details/2.jpg & 9.jpg."""
     W, H = 2048, 4096
     ppm_x = W / 47.0
     ppm_y = H / 113.0
@@ -643,7 +651,7 @@ def generate_back_textures() -> None:
 
 
 def generate_screen_textures() -> None:
-    """Generate 480x640 (2x native 240x320 QVGA) clock standby screen matching 白色/2.webp."""
+    """Generate 480x640 (2x native 240x320 QVGA) clock standby screen matching white/2.webp."""
     W, H = 480, 640
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     ctx = cairo.Context(surf)
