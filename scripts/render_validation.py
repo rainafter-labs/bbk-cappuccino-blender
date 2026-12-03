@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 IceTeacher
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Render multi-angle Cycles CUDA GPU v2 views and build comparison boards against details/."""
 
 import os
+import shutil
 from pathlib import Path
 
 import bpy
@@ -13,6 +16,17 @@ VAL_DIR = BASE_DIR / "validation"
 REF_DIR = BASE_DIR / "assets" / "references"
 DET_DIR = REF_DIR / "details"
 FONT_DIR = BASE_DIR / "assets" / "fonts"
+DOCS_ASSETS_DIR = BASE_DIR / "docs" / "assets"
+README_PREVIEW_IMAGES = [
+    "hero_dual_front.png",
+    "hero_dual_back.png",
+    "white_front.png",
+    "black_front.png",
+    "white_keypad_macro.png",
+    "black_keypad_macro.png",
+    "white_bottom.png",
+    "dual_back_bottom_check.png",
+]
 os.makedirs(VAL_DIR, exist_ok=True)
 
 
@@ -171,7 +185,7 @@ def _fit_panel(img: Image.Image, target_w: int, target_h: int, bg=(24, 25, 28)) 
 
 
 def _load_font(size: int):
-    for fp in [FONT_DIR / "NotoSansCJK-Bold.ttc", FONT_DIR / "LiberationSans-Bold.ttf"]:
+    for fp in [FONT_DIR / "NotoSansSC-Bold.otf", FONT_DIR / "LiberationSans-Bold.ttf"]:
         if fp.exists():
             try:
                 return ImageFont.truetype(str(fp), size)
@@ -182,6 +196,10 @@ def _load_font(size: int):
 
 def build_comparison_sheet(panels: list, cols: int, out_name: str, cell_w: int = 520, cell_h: int = 680, title: str = ""):
     """Compose labeled side-by-side comparison board."""
+    missing = [p for _, p, _ in panels if not Path(p).exists()]
+    if missing:
+        print(f"Skipping {out_name}: missing {len(missing)} input image(s)")
+        return
     rows = (len(panels) + cols - 1) // cols
     hdr_h = 48 if title else 12
     lbl_h = 34
@@ -301,6 +319,17 @@ def compose_all_sheets():
     )
 
 
+def sync_docs_assets():
+    """Copy the README preview renders into docs/assets/."""
+    DOCS_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    for filename in README_PREVIEW_IMAGES:
+        src = VAL_DIR / filename
+        if src.exists():
+            shutil.copy2(src, DOCS_ASSETS_DIR / filename)
+    print(f"Synced {len(README_PREVIEW_IMAGES)} preview images to {DOCS_ASSETS_DIR}")
+
+
 if __name__ == "__main__":
     render_validation_views(samples=64)
     compose_all_sheets()
+    sync_docs_assets()

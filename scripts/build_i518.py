@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 IceTeacher
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Parametric, verifiable Blender 5.3 modeling script (v3) for BBK i518 (White & Black).
 
 All dimensions in meters (1 Blender unit = 1 meter), derived from 113.0 x 47.0 x 13.6 mm

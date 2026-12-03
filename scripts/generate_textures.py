@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 IceTeacher
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Generate vector-grade high-resolution 2D textures for BBK i518 (White & Black).
 
 Calibrated against studio macro photography (details/1.jpg, 2.jpg, 8.jpg, 9.jpg):
@@ -629,7 +631,7 @@ def generate_back_textures() -> None:
 
         # 'srs' lowercase bold geometric + 'WOW HD' aligned strictly to 'srs' width + orbital vortex emblem
         pos_srs = end_mp + 0.85 * ppm_x
-        ctx.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        ctx.select_font_face("Liberation Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
         ctx.set_font_size(1.38 * ppm_x)
         end_srs = _draw_tracked_text(ctx, "srs", pos_srs, 0.18 * ppm_x, 0.01 * ppm_x)
         srs_w = end_srs - pos_srs
@@ -665,7 +667,7 @@ def generate_screen_textures() -> None:
     ctx.set_source(pat_bg)
     ctx.paint()
 
-    ctx.select_font_face("Microsoft YaHei", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.select_font_face("Noto Sans SC", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
     ctx.set_font_size(27)
     date_txt = "2010/07/01  星期四"
     ext_d = ctx.text_extents(date_txt)
@@ -679,7 +681,7 @@ def generate_screen_textures() -> None:
     ctx.move_to(dx, dy)
     ctx.show_text(date_txt)
 
-    ctx.select_font_face("FreeSans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+    ctx.select_font_face("Liberation Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
     ctx.set_font_size(128)
     time_txt = "00:08"
     ext_t = ctx.text_extents(time_txt)
