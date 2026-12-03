@@ -9,3 +9,7 @@ __pycache__/
 
 # Scratch artifacts
 scratch/
+
+# Local-only reference photos and full validation outputs
+assets/references/
+validation/
