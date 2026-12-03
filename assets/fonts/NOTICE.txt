@@ -1,0 +1,14 @@
+Third-Party Fonts Notice
+
+All fonts bundled in this directory are licensed under the SIL Open Font License 1.1 (see OFL.txt in this directory and ../../LICENSES/OFL-1.1.txt).
+
+1. Liberation Sans (LiberationSans-Regular.ttf, LiberationSans-Bold.ttf)
+   Version: 2.1.5
+   Copyright: Digitized data copyright (c) 2010 Google Corporation.
+              Copyright (c) 2012 Red Hat, Inc.
+   License: SIL Open Font License, Version 1.1 (OFL-1.1)
+
+2. Noto Sans SC Bold (NotoSansSC-Bold.otf)
+   Version: 2.002
+   Copyright: Copyright (c) 2014-2020 Adobe (http://www.adobe.com/).
+   License: SIL Open Font License, Version 1.1 (OFL-1.1)
