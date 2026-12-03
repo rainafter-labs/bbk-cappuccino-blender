@@ -1,116 +1,196 @@
-# BBK i518 Model Assets
+# BBK i518 Music Phone Model
 
 [![Blender](https://img.shields.io/badge/Blender-5.3%2B-E87D0D?logo=blender&logoColor=white)](#quick-start)
-[![Asset](https://img.shields.io/badge/Asset-BBK%20i518-2f6f9f)](#scope)
+[![Scale](https://img.shields.io/badge/Scale-1%3A1-6b7280)](#dimensions-and-coordinate-conventions)
+[![Render](https://img.shields.io/badge/Render-Cycles-2f6f9f)](#rendering-and-comparison)
+[![License: GPL-2.0-only](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](#license)
 [![中文 README](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-blue)](README.md)
 
 [中文](README.md) | English
 
-This repository is part of the **bbk-cappuccino** series. It provides reusable Blender models, material textures, and validation renders for the BBK i518 music phone.
+This repository provides the Blender model, materials, procedural textures, and validation renders for the BBK i518 Music Phone in the **bbk-cappuccino** series, for use by the series frontend.
 
-The series is split into cooperating projects:
+The model is built at real-world scale: the body is `47 × 113 × 13.6 mm`, and the display area is `38 × 50 mm`. The body, keys, bottom ports, and rear details are measured from retail-unit photos. The scripts in `scripts/` generate the textures, rebuild the model, and write the renders.
 
-- [`qemu`](../../qemu/README.md) simulates the i518B firmware, devices, and system behavior. It serves as the series backend.
-- This repository owns the phone's visual and presentation assets for a future frontend to load, render, and interact with.
-- The future frontend will combine emulator output with these assets to create an interactive desktop experience.
+> This repository maintains the phone's visual assets only: model, materials, textures, and renders. Firmware, device emulation, and the interactive frontend are outside its scope; see [Relationship to bbk-cappuccino-emulator](#relationship-to-bbk-cappuccino-emulator).
 
-This repository focuses on asset production and validation. It does not contain the emulator runtime or the frontend application.
+## Showcase
 
-## Scope
+| White and black units, front | White and black units, rear | White unit, front | Black unit, front |
+| :---: | :---: | :---: | :---: |
+| <a href="validation/hero_dual_front.png"><img src="validation/hero_dual_front.png" width="240" alt="White and black units, front"></a> | <a href="validation/hero_dual_back.png"><img src="validation/hero_dual_back.png" width="240" alt="White and black units, rear"></a> | <a href="validation/white_front.png"><img src="validation/white_front.png" width="240" alt="White unit, front"></a> | <a href="validation/black_front.png"><img src="validation/black_front.png" width="240" alt="Black unit, front"></a> |
 
-The current deliverables include:
+| White keypad close-up | Black keypad close-up | White bottom ports | Bottom port panel |
+| :---: | :---: | :---: | :---: |
+| <a href="validation/white_keypad_macro.png"><img src="validation/white_keypad_macro.png" width="240" alt="White keypad close-up"></a> | <a href="validation/black_keypad_macro.png"><img src="validation/black_keypad_macro.png" width="240" alt="Black keypad close-up"></a> | <a href="validation/white_bottom.png"><img src="validation/white_bottom.png" width="240" alt="White bottom ports"></a> | <a href="validation/dual_back_bottom_check.png"><img src="validation/dual_back_bottom_check.png" width="240" alt="Bottom port panel"></a> |
 
-- `i518.blend`, a complete phone model in white and black colorways.
-- Detailed geometry for the front glass, display, earpiece, keypad, navigation pad, soft keys, and rear camera.
-- Bottom details including the Micro-USB port, 3.5 mm headphone jack, microphone, and lanyard opening.
-- Cairo-generated textures for the branding, keypad, navigation controls, rear markings, and screen.
-- Real-device reference photos, multi-angle Cycles renders, and comparison boards.
+All images are renders produced by `render_validation.py`. The white unit is powered on; the black unit is powered off. The `compare_*.png` boards place retail photos beside renders for comparison of proportions and details.
 
-The model uses real-world dimensions. The body is approximately `47 × 113 × 13.6 mm`, and the active display area is approximately `38 × 50 mm`. One Blender unit represents one meter, with script constants expressed through meter and millimeter conversions.
+## Overview
 
-## Preview
+The model is intended primarily for the bbk-cappuccino frontend. The frontend can load `i518.blend` directly, or use only the textures in `textures/` and the renders in `validation/`. Both colorways share one set of build parameters, so colorway or camera changes do not require remodeling.
 
-| Dual-color front | Dual-color back |
-| :---: | :---: |
-| ![BBK i518 front](validation/hero_dual_front.png) | ![BBK i518 back](validation/hero_dual_back.png) |
+The model also serves as a visual archive of the physical device. The i518 is out of production, and physical units will continue to age. Dimensions, keys, and ports are measured from retail photos and checked against side-by-side renders.
 
-| White front | Black front |
-| :---: | :---: |
-| ![White BBK i518](validation/white_front.png) | ![Black BBK i518](validation/black_front.png) |
+The model is generated by scripts; `i518.blend` is a build artifact. Changes to dimensions, materials, or key positions belong in `scripts/`. Edits made directly in the `.blend` are overwritten by the next build.
 
-Validation images are stored in [`validation/`](validation/). The `compare_*.png` files place reference photos beside renders to check proportions, ports, keypad details, and the curved shell.
+## Modeling Workflow
 
-## Quick start
+The workflow has three stages: retail photos establish dimensions and colors, scripts generate the textures and build the model, and the renders are placed beside the photos for verification.
+
+```mermaid
+flowchart LR
+    A["retail photos"] --> B["generate_textures.py"]
+    A --> C["build_i518.py"]
+    B --> C
+    C --> D["i518.blend"]
+    D --> E["render_validation.py"]
+    E --> F["renders"]
+    F -. "compare" .-> A
+```
+
+### Rear Shell and Bottom Ports
+
+The rear shell is a single continuous surface. The complete shell is generated first, and the bottom port panel is cut from that surface, so the panel meets the shell without a step. The bottom arches downward only at the `3.5 mm` headphone jack; the rest stays flush.
+
+A `0.09 mm` U-shaped gap runs along the left, top, and right edges of the shell and continues onto the rear. Two notches in the bottom of the mid-frame clear the Micro-USB port and the headphone jack, leaving a continuous copper or orange edge on the front.
+
+The keypad uses a layered construction: the numeric keys and softkeys each combine a base and a clear cap, and the D-pad stacks an outer ring, a base, a clear cover, and the OK key coaxially. Lettering is provided by textures rather than geometry.
+
+### Non-Laminated Screen
+
+The display is not bonded to the cover glass. A single acrylic panel (refractive index `1.49`) covers the entire front; the display sits `0.30 mm` below the front shell, and accounting for the glass thickness, an air gap of about `0.76 mm` remains between the glass surface and the LCD. This is the non-laminated screen construction common in feature phones of this era, and the layer separation is visible from an angle.
+
+The glass has openings for the earpiece, D-pad, softkeys, and keypad, and is transparent to shadow rays, preventing the glass from darkening the keys or display. The earpiece consists of a bezel ring and a perforated mesh. The white screen uses the standby clock texture with emission; the black screen uses a dark glossy finish.
+
+A dark light-blocking liner fills the volume behind the display, keys, and ports to prevent light leaks in renders.
+
+### Textures and Fonts
+
+Textures are generated procedurally by `generate_textures.py` using Cairo, producing 13 PNGs: front logo, numeric keypad, left and right softkeys, OK key, and rear graphic in both colorways, plus one shared standby clock.
+
+Keycap textures are drawn at `60 px/mm`; the numeric keypad is `2232 × 1314`. The rear graphic is `2048 × 4096` and covers the full back. The standby clock is `480 × 640`, twice the `240 × 320` display. Digits, letters, and Chinese strokes are drawn separately; the white keypad uses copper lettering and the black keypad uses light lettering.
+
+The script sets `FONTCONFIG_FILE` to `assets/fonts/fonts.conf`, restricting font lookup to the repository. Texture output does not depend on the host font configuration.
+
+### Rendering and Comparison
+
+`build_i518.py` also generates the studio scene: a `1.2 m` backdrop, six rectangular area lights, AgX color management, and the Medium High Contrast look. Cycles uses `12` maximum bounces, with transmission and transparent bounces also set to `12`, to prevent the clear caps and front glass from rendering black under a low bounce budget.
+
+The render device is probed in the order CUDA, OptiX, CPU; a non-CPU device enables GPU rendering, otherwise CPU is used. `render_validation.py` renders 17 camera views at `64` samples with OpenImageDenoise, using lenses from `68–100 mm` and showing only the required colorway per view. Pillow then composes 5 photo comparison boards and 1 showcase sheet.
+
+Board labels use Noto Sans CJK, with Liberation Sans as fallback; both fonts are bundled with the repository.
+
+## Model Contents
+
+| Part | Content |
+| --- | --- |
+| Body | White and black colorways, rounded slab shape |
+| Screen | Display area, non-laminated construction, earpiece opening and perforated mesh |
+| Keypad | Numeric keys, left and right softkeys, D-pad and OK key; two-layer clear caps |
+| Bottom | Micro-USB, `3.5 mm` headphone jack, microphone, lanyard opening |
+| Rear | 2.0-megapixel camera, C-ring, speaker mesh, microphone hole, and brand markings |
+| Materials | White/black body, copper/orange mid-frame, acrylic glass, clear caps |
+| Textures | 13 PNGs, generated procedurally with Cairo |
+
+## Project Layout
+
+- `i518.blend`: Blender scene with both colorways, lights, and cameras; textures are packed into the file.
+- `scripts/build_i518.py`: Builds the model, materials, lights, and cameras.
+- `scripts/generate_textures.py`: Generates the 13 textures with Cairo.
+- `scripts/render_validation.py`: Renders the camera views and composes the comparison boards.
+- `textures/`: `T_i518_*.png` textures.
+- `assets/references/`: 43 retail-unit photos, grouped into white, black, and detail sets.
+- `assets/fonts/`: 7 font files plus `fonts.conf`.
+- `validation/`: 23 renders and comparison boards.
+- `.blender_project/project.toml`: Blender project metadata.
+- `AGENTS.md`, `.agents/skills/`: Collaboration rules and commit-message skills.
+- `README.md`, `README_en.md`: Chinese and English documentation.
+- `LICENSE`: Full GPL-2.0-only license text.
+
+## Quick Start
 
 ### Requirements
 
-- Blender `5.3` or newer
-- Python packages `cairo` and `Pillow` for texture generation and comparison boards
-- A Cycles render device. The validation script can also render on the CPU
+- Blender `5.3` or newer.
+- `pycairo` and `Pillow` in Blender's bundled Python environment.
+- A working Cycles render environment; CPU is used when no GPU is available.
+- No system fonts are required.
 
-Run the Blender scripts with Blender's bundled Python environment. If modules are missing, install `pycairo` and `Pillow` in the environment used by Blender.
-
-### Generate textures
+### 1. Generate Textures
 
 ```bash
 blender --background --python scripts/generate_textures.py
 ```
 
-The script writes textures to [`textures/`](textures/) and uses the bundled fonts in [`assets/fonts/`](assets/fonts/) so generation does not depend on the host font configuration.
+Writes to `textures/` and prints each texture size.
 
-### Build the Blender model
+### 2. Build the Model
 
 ```bash
 blender --background --python scripts/build_i518.py
 ```
 
-The script clears managed scene objects, rebuilds both colorways with studio lighting and cameras, and overwrites [`i518.blend`](i518.blend).
+Clears the previous `BBK_i518_White`, `BBK_i518_Black`, and `Studio_Lookdev` collections, rebuilds both colorways, and packs the textures into `i518.blend`.
 
-### Render validation views
+### 3. Render Validation Views
 
 ```bash
 blender --background i518.blend --python scripts/render_validation.py
 ```
 
-The script renders front, back, side, bottom, and detail views for each colorway, then builds comparison boards against the reference photos. Outputs go to [`validation/`](validation/).
+Writes 17 camera views and 6 boards to `validation/`, then restores the scene camera, resolution, and sampling settings.
 
-After changing modeling parameters, run texture generation, model building, and validation rendering in that order so the `.blend` file, textures, and validation outputs stay aligned.
+After changing textures, run steps 1 → 2 → 3 in order. Replacing files in `textures/` does not update the textures packed in the `.blend`; rebuilding without re-rendering will not reveal visual regressions.
 
-## Repository layout
+## Dimensions and Coordinate Conventions
 
-```text
-.
-├── i518.blend                  # Current Blender scene
-├── scripts/
-│   ├── build_i518.py           # Parametric model, materials, lights, and cameras
-│   ├── generate_textures.py    # Cairo texture generation
-│   └── render_validation.py    # Cycles renders and reference comparisons
-├── textures/                   # PNG textures used by the model
-├── assets/
-│   ├── references/             # White, black, and detail reference photos
-│   └── fonts/                  # Fonts used for textures and validation boards
-├── validation/                 # Renders and comparison boards
-└── .blender_project/project.toml
-```
+| Item | Convention |
+| --- | --- |
+| Body | `47 × 113 × 13.6 mm`, `R3.40 mm` corners |
+| Screen | `38 × 50 mm` |
+| X axis | Left to right; negative is left, positive is right |
+| Y axis | Front to back; negative is the front, positive is the rear; keycaps dome to about `-7.18 mm` |
+| Z axis | Height; bottom is `0`, top is about `113 mm` |
+| Units | 1 Blender unit = 1 meter; scripts use `MM = 0.001` |
+| Layout | White unit at `X=0`; black unit at `X=+68 mm` |
+| Naming | Parts `i518_<Variant>_*`, materials `M_i518_<Variant>_*`, textures `T_i518_*` |
+| Collections | `BBK_i518_White`, `BBK_i518_Black`, `Studio_Lookdev` |
 
-## Modeling conventions
+## Render Output
 
-- The `X` axis runs left to right. Negative values are the phone's left side and positive values are its right side.
-- The `Y` axis runs front to back. Negative values face the front and positive values face the rear.
-- The `Z` axis is the phone height. The bottom is `0` and the top is approximately `113 mm`.
-- The white and black variants live in `BBK_i518_White` and `BBK_i518_Black` collections.
-- Texture files use the `T_i518_` prefix. The build script clears and reloads these textures before rebuilding the scene.
+| Output | Content |
+| --- | --- |
+| Single-colorway views | 4 images each for white and black: front, back, right side, bottom |
+| Detail macros | Keypad close-ups for both colorways, white left profile, angled screen, bottom 3/4, rear-bottom 3/4, dual-unit bottom check |
+| Dual hero views | `hero_dual_front.png`, `hero_dual_back.png` |
+| Photo comparisons | 5 boards covering the front, rear, keypad, screen side, and bottom |
+| Showcase sheet | `hero_showcase.png` |
 
-## Boundary with the bbk-cappuccino series
+All files are in `validation/` and use the `white_`, `black_`, `compare_`, or `hero_` prefix.
 
-The model assets are stable inputs for the frontend. A frontend can load `i518.blend` directly or use selected textures and validation images from `textures/`. The qemu backend owns display frames, device state, and user input. The frontend maps those outputs onto the three-dimensional phone model and its interaction layer.
+## Relationship to bbk-cappuccino-emulator
 
-When model structure, material names, or texture paths change, check the future frontend's asset loading code at the same time. Firmware, emulator behavior, and transport protocols belong in the qemu project.
+- [bbk-cappuccino-emulator](https://github.com/rainafter-labs/bbk-cappuccino-emulator) handles i518B firmware, device, and system emulation. It produces display frames, device state, and key input.
+- This repository handles the phone's appearance: model, materials, textures, and renders.
+- The frontend maps emulator output onto the model's screen material, loading `i518.blend` or referencing `textures/` as needed.
 
-## References and licensing
+The frontend should treat the model as a read-only resource. When part names, material names, or texture paths change, its loading and mapping logic must be updated accordingly. Structural changes belong in `scripts/`, not in temporary frontend patches or edits inside the `.blend`.
 
-`assets/references/` contains the reference photos used for modeling and validation. The modeling scripts and generated project assets are part of this repository. Their exact use is governed by the license added to the repository and by the licenses of third-party materials. Record the source and permission when adding new reference photos or fonts.
+## Development
 
-## Current status
+Read `AGENTS.md` before modifying scripts or the model. Changes to Blender scripts must be regenerated and checked with the corresponding background scripts; documentation and skill changes do not require a render pass. Commit messages follow the conventions in `.agents/skills/`; `.claude/skills/` is a symlink to the same directory.
 
-The model, textures, and validation renders are checked into the repository. The frontend project has not been added yet. The current focus is keeping asset names, proportions, and the scripted build process stable for frontend integration.
+## Assets, Fonts & Copyright
+
+The photos in `assets/references/` are used only for dimension measurement, color sampling, and render comparison. Copyright remains with the original photographers or rights holders, and they are not covered by this repository's license.
+
+The fonts in `assets/fonts/` follow their upstream licenses: Noto Sans CJK and Liberation use the SIL Open Font License, FreeSans uses the GPL with a font-embedding exception, and DejaVu uses a Bitstream Vera-style license. `MicrosoftYaHei.ttc` is a Microsoft-supplied font; the bundled copy is used only for local texture generation. Replace it with an open font or obtain the appropriate license before redistribution or commercial use.
+
+BBK, SRS, WOW HD, and their marks belong to their respective owners. This project is an independent reconstruction of a discontinued feature phone's appearance and has no affiliation, partnership, or authorization relationship with those companies.
+
+The repository contains no retail firmware, system images, or commercial assets; it contains only modeling scripts, procedural textures, renders, and reference photos.
+
+## License
+
+Copyright (C) 2026 IceTeacher. This repository is released under the GNU General Public License v2.0 (GPL-2.0-only), consistent with [bbk-cappuccino-emulator](https://github.com/rainafter-labs/bbk-cappuccino-emulator). Modification and redistribution are permitted, but derivative works must remain GPL-2.0-only with source available and the copyright and license notices retained. The full text is in [LICENSE](LICENSE). Reference photos and fonts are not covered by the GPL and remain under their own terms.
