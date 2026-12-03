@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""Parametric, verifiable Blender 5.3 modeling script (v2) for BBK i518 (White & Black).
+"""Parametric, verifiable Blender 5.3 modeling script (v3) for BBK i518 (White & Black).
 
 All dimensions in meters (1 Blender unit = 1 meter), derived from 113.0 x 47.0 x 13.6 mm
-official specifications and photogrammetric measurements of all 细节/ studio macro photos.
+official specifications and photogrammetric measurements of all 细节/白色/黑色 reference photos.
 
-Key v2 upgrades addressing all 8 empirical detail findings:
-1. True front layout (1.jpg): 38.0 mm screen window > 37.2 mm keypad block > 35.6 mm softkey outer span.
-2. Accurate rear camera/C-ring/pinhole/speaker (+21 deg tilt) + perforated acoustic mesh +
-   conformal BottomPortPlate with sculpted protruding 3.5mm audio collar boss & unbroken copper contour.
-3. Hairline seams (0.04 mm shell V-grooves with 0.10 mm micro-bevels; 0.12-0.14 mm key gaps).
-4. Gently protruding sculpted key domes (~+0.34..+0.38 mm proud of Y_FRONT per 3.jpg).
-5. Authentic non-laminated recessed display (1.38 mm LCD depth beneath continuous FrontGlass
-   with dark satin ScreenInnerBezel perimeter wall per 4.jpg).
-6. Unified single-piece softkey/call rockers with inlaid partial copper/orange horizontal bar (8.jpg).
-7. True 2-layer crystal-clear PMMA keycaps (printed substrate underneath + curved domed acrylic cap).
-8. High-DPI calligraphic keypad ink, copper '2.0', and SRS Labs orbital swirl emblem.
+Key v3 structural refinements:
+1. Conformal BottomPortPlate sliced directly from the pebble back-shell master (flush Z=0.25 mm
+   bottom except smooth organic 3.5 mm boss arching to Z=0.00 mm), eliminating stepped block seams.
+2. Uniform hairline 0.09 mm U-bay seam across left/right/back edges and rounded top-left/top-right corners.
+3. Accurate MidFrameBand bottom notches straddling Micro-USB & 3.5 mm AudioJack_Ring directly
+   with continuous front copper/orange lip and zero outer body collar inside the midframe cutouts.
+4. Eliminated ScreenInnerBezel dark gray wall; full 38.0 x 50.0 mm ScreenLCD recessed a subtle
+   0.30 mm behind FrontShell (0.76 mm total optical recess beneath FrontGlass).
 
 Coordinate Convention (per colorway root):
   X: [-23.5, +23.5] mm  (-X = phone left '1/4/7/*', +X = phone right '3/6/9/#')
@@ -55,7 +52,8 @@ EAR_W, EAR_H = 7.40 * MM, 1.05 * MM
 
 SCR_CX, SCR_CZ = 0.0 * MM, 77.30 * MM
 SCR_WIN_W, SCR_WIN_H = 38.00 * MM, 50.00 * MM
-SCR_LCD_W, SCR_LCD_H = 36.80 * MM, 49.00 * MM  # 3:4 QVGA active display recessed 1.38 mm
+SCR_LCD_W, SCR_LCD_H = 37.98 * MM, 49.98 * MM  # 3:4 QVGA active display filling window
+Y_LCD_FRONT = -6.04 * MM  # 0.30 mm behind FrontShell (-6.34 mm), 0.76 mm beneath FrontGlass (-6.80 mm)
 
 DPAD_CX, DPAD_CZ = 0.0 * MM, 36.95 * MM
 DPAD_WELL_D_W = 16.06 * MM
@@ -93,13 +91,20 @@ SPK_TILT_RAD = math.radians(+21.0)  # Downward-right slope in rear view collinea
 GRIP_CX, GRIP_CZ = 0.0 * MM, 10.65 * MM
 GRIP_W, GRIP_H = 10.20 * MM, 1.15 * MM
 
-# Bottom Charging & Audio Bay (2.jpg, 5.jpg, 9.jpg, 12.jpg calibrated)
-Z_SHELL_BOT = 0.42 * MM  # Outer shell bottom sits 0.42 mm above Z=0 so 3.5mm boss protrudes smoothly to Z=0.00
-MIC_X, MIC_Y, MIC_D = -13.10 * MM, +1.60 * MM, 1.15 * MM
-USB_X, USB_Y, USB_W, USB_H = -4.60 * MM, +1.75 * MM, 7.40 * MM, 2.40 * MM
-JACK_X, JACK_Y, JACK_OD, JACK_ID = +6.25 * MM, +1.45 * MM, 4.60 * MM, 3.55 * MM
-JACK_BOSS_R = 3.05 * MM  # Protruding collar boss (6.10 mm OD) leaving unbroken front copper lip
-LAN_X, LAN_Y, LAN_W, LAN_H = +13.10 * MM, +1.60 * MM, 2.35 * MM, 1.05 * MM
+# Bottom Charging & Audio Bay (白色/8.webp, 黑色/6.webp, 白色/17.webp, 细节/2.jpg,5.jpg,9.jpg calibrated)
+Z_SHELL_BOT = 0.25 * MM  # Outer shell/midframe/plate floor flush at Z=0.25 mm; 3.5mm boss arches to Z=0.00
+UBAY_HW_OUTER = 16.65 * MM
+UBAY_Y_BACK_OUTER = 4.90 * MM
+UBAY_R_OUTER = 1.55 * MM
+UBAY_SEAM = 0.09 * MM
+UBAY_HW_INNER = UBAY_HW_OUTER - UBAY_SEAM
+UBAY_Y_BACK_INNER = UBAY_Y_BACK_OUTER - UBAY_SEAM
+UBAY_R_INNER = UBAY_R_OUTER - UBAY_SEAM
+
+MIC_X, MIC_Y, MIC_D = -12.95 * MM, +2.45 * MM, 1.25 * MM
+USB_X, USB_Y, USB_W, USB_H = -4.85 * MM, +0.58 * MM, 7.60 * MM, 2.55 * MM
+JACK_X, JACK_Y, JACK_OD, JACK_ID = +6.95 * MM, +1.25 * MM, 4.75 * MM, 3.55 * MM
+LAN_X, LAN_Y, LAN_W, LAN_H = +13.35 * MM, +2.55 * MM, 2.45 * MM, 1.15 * MM
 
 TEX_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "textures"))
 
@@ -492,15 +497,14 @@ def build_back_c_ring_geom(r_out: float, r_in: float, thick: float, y_offset: fl
     return bm
 
 
-def build_back_cover_mesh(name: str, col, mat) -> bpy.types.Object:
-    """Build smooth pebble back cover via conformal rounded-rect grid + EXACT cuts + U-bay + grip ridge."""
+def make_back_shell_master_bm() -> bmesh.types.BMesh:
+    """Build smooth pebble back-shell master BMesh used identically by BackCover & BottomPortPlate."""
     bm = bmesh.new()
 
-    nx_in = 46
+    nx_in = 56
     nz_in = 108
-    n_rings = 10
+    n_rings = 18
     z_bot = Z_SHELL_BOT
-    body_h = H - z_bot
 
     x_in_min, x_in_max = -(HALF_W - R_CORNER), (HALF_W - R_CORNER)
     z_in_min, z_in_max = z_bot + R_CORNER, H - R_CORNER
@@ -552,14 +556,16 @@ def build_back_cover_mesh(name: str, col, mat) -> bpy.types.Object:
     m_perim = len(inner_ring)
     ring_verts = [inner_ring]
     for r_i in range(1, n_rings + 1):
-        rad = R_CORNER * (r_i / n_rings)
+        u = r_i / n_rings
+        d_frac = (1.0 - u) ** 2.2
+        rad = R_CORNER * (1.0 - d_frac)
         cur = []
         for idx in range(m_perim):
             v0 = inner_ring[idx]
             dx, dz = out_dirs[idx]
             x = v0.co.x + dx * rad
             z = v0.co.z + dz * rad
-            y = back_surface_y(x, z) if r_i < n_rings else (Y_BACK_BASE + 0.12 * MM)
+            y = back_surface_y(x, z) if r_i < n_rings else (Y_BACK_BASE + 0.04 * MM)
             cur.append(bm.verts.new((x, y, z)))
         ring_verts.append(cur)
 
@@ -581,16 +587,95 @@ def build_back_cover_mesh(name: str, col, mat) -> bpy.types.Object:
 
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
 
+
+def make_ubay_volume_bm(hw: float, y_front: float, y_back: float, r_corner: float,
+                        z0: float, z1: float, segs: int = 12) -> bmesh.types.BMesh:
+    """Create a CCW U-shaped XY prism with square front corners and rounded top-left/top-right corners."""
+    pts_xy = [
+        (-hw, y_front),
+        (+hw, y_front),
+    ]
+    for k in range(segs + 1):
+        a = (math.pi * 0.5) * (k / segs)
+        px = (hw - r_corner) + r_corner * math.cos(a)
+        py = (y_back - r_corner) + r_corner * math.sin(a)
+        if math.hypot(px - pts_xy[-1][0], py - pts_xy[-1][1]) > 1e-6:
+            pts_xy.append((px, py))
+    for k in range(segs + 1):
+        a = math.pi * 0.5 + (math.pi * 0.5) * (k / segs)
+        px = -(hw - r_corner) + r_corner * math.cos(a)
+        py = (y_back - r_corner) + r_corner * math.sin(a)
+        if math.hypot(px - pts_xy[-1][0], py - pts_xy[-1][1]) > 1e-6:
+            pts_xy.append((px, py))
+    if len(pts_xy) > 1 and math.hypot(pts_xy[0][0] - pts_xy[-1][0], pts_xy[0][1] - pts_xy[-1][1]) <= 1e-6:
+        pts_xy.pop()
+    return make_prism_z_bm(pts_xy, z0, z1)
+
+
+def _clipped_circle_xy(cx: float, cy: float, r: float, y_clip: float, segs: int = 44) -> list:
+    """Return consistent-vertex-count CCW XY contour of circle (cx,cy,r) clipped to y >= y_clip."""
+    sin_a = max(-0.98, min(0.98, (y_clip - cy) / r))
+    a0 = math.asin(sin_a)
+    a1 = math.pi - a0
+    pts = []
+    for k in range(segs + 1):
+        a = a0 + (a1 - a0) * (k / segs)
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    x_left, y_left = pts[-1]
+    x_right, y_right = pts[0]
+    for m in (1, 2, 3):
+        t = m / 4.0
+        pts.append((x_left + (x_right - x_left) * t, y_left + (y_right - y_left) * t))
+    return pts
+
+
+def make_jack_boss_bm() -> bmesh.types.BMesh:
+    """Create smooth organic semicircular arch boss around 3.5mm jack behind Y_BACK_BASE."""
+    y_clip = Y_BACK_BASE + 0.005 * MM
+    boss_profile = [
+        (0.00 * MM, 2.76 * MM),
+        (0.04 * MM, 2.94 * MM),
+        (0.11 * MM, 3.09 * MM),
+        (0.22 * MM, 3.19 * MM),
+        (0.38 * MM, 3.24 * MM),
+        (0.62 * MM, 3.25 * MM),
+        (0.95 * MM, 3.22 * MM),
+        (1.35 * MM, 3.16 * MM),
+        (1.80 * MM, 3.04 * MM),
+        (2.25 * MM, 2.82 * MM),
+    ]
+    bm = bmesh.new()
+    loops = []
+    for zz, rad in boss_profile:
+        pts_xy = _clipped_circle_xy(JACK_X, JACK_Y, rad, y_clip, segs=44)
+        loops.append([bm.verts.new((px, py, zz)) for px, py in pts_xy])
+
+    n = len(loops[0])
+    for r_i in range(len(loops) - 1):
+        l0, l1 = loops[r_i], loops[r_i + 1]
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new([l0[i], l0[j], l1[j], l1[i]])
+    bm.faces.new(list(reversed(loops[0])))
+    bm.faces.new(loops[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def build_back_cover_mesh(name: str, col, mat) -> bpy.types.Object:
+    """Build smooth pebble back cover via conformal master shell + EXACT cuts + U-bay + grip ridge."""
+    bm = make_back_shell_master_bm()
     ob = create_mesh_obj(name, bm, col, mat=mat, sharp_deg=38.0, weighted_normal=False)
 
-    # Boolean cutouts (camera hole, C-ring groove, acoustic pinhole, tilted speaker, bottom U-bay)
+    # Boolean cutouts (camera hole, C-ring groove, acoustic pinhole, tilted speaker, conformal Z U-bay)
     ops = [
         ("DIFFERENCE", create_mesh_obj("_tmp_cam_cut", make_prism_y_bm(circle_2d(CAM_CX, CAM_CZ, CAM_BEZEL_OD * 0.5 + 0.04 * MM, 56), Y_BACK_BASE + 0.8 * MM, Y_BACK_CREST + 2.0 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_cring_cut", build_back_c_ring_geom(CAM_CRING_OD * 0.5 + 0.06 * MM, CAM_CRING_ID * 0.5 - 0.06 * MM, 1.30 * MM, 0.50 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_pin_cut", make_prism_y_bm(circle_2d(PIN_CX, PIN_CZ, PIN_D * 0.5, 28), Y_BACK_BASE + 2.0 * MM, Y_BACK_CREST + 2.0 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_spk_cut", make_prism_y_bm(pill_2d(SPK_CX, SPK_CZ, SPK_L, SPK_W, SPK_TILT_RAD, 12), Y_BACK_BASE + 2.0 * MM, Y_BACK_CREST + 2.0 * MM), col, weighted_normal=False)),
-        ("DIFFERENCE", create_mesh_obj("_tmp_ubay_cut", make_prism_y_bm(rounded_rect_2d(0.0, 1.17 * MM, 31.68 * MM, 2.34 * MM, 0.88 * MM, 8), Y_BACK_BASE - 0.5 * MM, 6.20 * MM), col, weighted_normal=False)),
+        ("DIFFERENCE", create_mesh_obj("_tmp_ubay_cut", make_ubay_volume_bm(UBAY_HW_OUTER, Y_BACK_BASE - 1.0 * MM, UBAY_Y_BACK_OUTER, UBAY_R_OUTER, -1.0 * MM, 3.70 * MM), col, weighted_normal=False)),
     ]
     apply_boolean_ops(ob, ops, solver="EXACT")
 
@@ -858,105 +943,51 @@ def build_camera_module(prefix: str, col, mats: dict) -> list:
 
 
 def build_bottom_ports(prefix: str, col, mats: dict) -> list:
-    """Build seamless flat-bottomed BottomPortPlate + protruding 3.5mm collar boss + Mic, Micro-USB, Audio Jack, Lanyard."""
+    """Build conformal BottomPortPlate sliced from master back shell + smooth 3.5mm arch boss + 4 ports."""
     objs = []
 
-    # 1. Build flat-bottomed conformal U-bay port deck (X in [-15.80..+15.80], Y_front=+0.30mm,
-    #    bottom floor flush at Z=Z_SHELL_BOT (0.42 mm) with lateral taper flush to BackCover at |x|=15.80,
-    #    blending smoothly into back_surface_y along the upper arch Z_top(x) up to 2.30 mm!)
-    nx_p, nz_p = 44, 12
-    hw_p = 15.80 * MM
-    r_p = 0.86 * MM
-    z_top_max = 2.30 * MM
-    xs = [-hw_p + (2 * hw_p) * i / nx_p for i in range(nx_p + 1)]
+    # 1. Slice BottomPortPlate directly from the master pebble back-shell mesh via U-bay INTERSECT
+    #    so surface curvature, bottom Z=0.25mm flush line, and corner radii match BackCover seamlessly
+    #    with a uniform 0.09 mm hairline seam around all sides and rounded corners.
+    ob_plate = create_mesh_obj(f"{prefix}_BottomPortPlate", make_back_shell_master_bm(), col, mat=mats["body"], sharp_deg=45.0, weighted_normal=False)
+    ubay_inner = create_mesh_obj(
+        "_tmp_ubay_inner",
+        make_ubay_volume_bm(UBAY_HW_INNER, Y_BACK_BASE - 0.50 * MM, UBAY_Y_BACK_INNER, UBAY_R_INNER, -1.0 * MM, 3.60 * MM),
+        col,
+        weighted_normal=False,
+    )
+    apply_boolean_ops(ob_plate, [("INTERSECT", ubay_inner)], solver="EXACT")
 
-    def plate_z_top(x: float) -> float:
-        ax = abs(x)
-        if ax <= hw_p - r_p:
-            return z_top_max
-        dx = max(0.0, ax - (hw_p - r_p))
-        return (z_top_max - r_p) + math.sqrt(max(0.0, r_p * r_p - dx * dx))
-
-    def deck_y_taper(x: float) -> float:
-        ax = abs(x)
-        y_base = Y_BACK_BASE + 0.12 * MM
-        y_center = 3.45 * MM
-        if ax <= 13.60 * MM:
-            return y_center
-        u = min(1.0, (ax - 13.60 * MM) / (hw_p - 13.60 * MM))
-        return y_base + (y_center - y_base) * 0.5 * (1.0 + math.cos(math.pi * u))
-
-    def plate_y_back(x: float, frac: float, z: float) -> float:
-        yb_shell = back_surface_y(x, z) - 0.02 * MM
-        yd = deck_y_taper(x) * (1.0 - frac ** 2.4)
-        return max(Y_BACK_BASE + 0.12 * MM, yb_shell, yd)
-
-    bm_plate = bmesh.new()
-    vf_grid, vb_grid = {}, {}
-    for i, x in enumerate(xs):
-        zt = max(Z_SHELL_BOT + 0.18 * MM, plate_z_top(x))
-        for j in range(nz_p + 1):
-            frac = j / nz_p
-            zz = Z_SHELL_BOT + (zt - Z_SHELL_BOT) * frac
-            vf_grid[(i, j)] = bm_plate.verts.new((x, +0.30 * MM, zz))
-            vb_grid[(i, j)] = bm_plate.verts.new((x, plate_y_back(x, frac, zz), zz))
-
-    for i in range(nx_p):
-        for j in range(nz_p):
-            bm_plate.faces.new([vf_grid[(i, j)], vf_grid[(i + 1, j)], vf_grid[(i + 1, j + 1)], vf_grid[(i, j + 1)]])
-            bm_plate.faces.new([vb_grid[(i + 1, j)], vb_grid[(i, j)], vb_grid[(i, j + 1)], vb_grid[(i + 1, j + 1)]])
-        # Flat bottom deck at Z = Z_SHELL_BOT (j=0) and top arch (j=nz_p)
-        bm_plate.faces.new([vb_grid[(i, 0)], vb_grid[(i + 1, 0)], vf_grid[(i + 1, 0)], vf_grid[(i, 0)]])
-        bm_plate.faces.new([vf_grid[(i, nz_p)], vf_grid[(i + 1, nz_p)], vb_grid[(i + 1, nz_p)], vb_grid[(i, nz_p)]])
-
-    for j in range(nz_p):
-        bm_plate.faces.new([vb_grid[(0, j)], vf_grid[(0, j)], vf_grid[(0, j + 1)], vb_grid[(0, j + 1)]])
-        bm_plate.faces.new([vf_grid[(nx_p, j)], vb_grid[(nx_p, j)], vb_grid[(nx_p, j + 1)], vf_grid[(nx_p, j + 1)]])
-
-    bmesh.ops.remove_doubles(bm_plate, verts=bm_plate.verts, dist=1e-6)
-    bmesh.ops.recalc_face_normals(bm_plate, faces=bm_plate.faces)
-    ob_plate = create_mesh_obj(f"{prefix}_BottomPortPlate", bm_plate, col, mat=mats["body"], sharp_deg=35.0, weighted_normal=False)
-
-    # 2. Union the sculpted protruding 3.5mm audio collar boss (Z=0.00..1.85mm, R=3.05mm around JACK_X, JACK_Y)
-    #    Keep front clipped neatly at Y = -1.72 mm so copper MidFrameBand sweeps unbroken in front!
-    boss_xy = []
-    segs_b = 40
-    for k in range(segs_b):
-        ang = 2 * math.pi * k / segs_b
-        px = JACK_X + JACK_BOSS_R * math.cos(ang)
-        py = max(-1.72 * MM, JACK_Y + JACK_BOSS_R * math.sin(ang))
-        if not boss_xy or math.hypot(px - boss_xy[-1][0], py - boss_xy[-1][1]) > 1e-6:
-            boss_xy.append((px, py))
-    bm_boss = make_prism_z_bm(boss_xy, 0.0 * MM, 1.85 * MM, bevel_bot=0.42 * MM, segs=4)
-    ob_boss = create_mesh_obj("_tmp_jack_boss", bm_boss, col, weighted_normal=False)
+    # 2. Union smooth organic semicircular 3.5mm audio arch boss behind Y_BACK_BASE (+0.305 mm)
+    ob_boss = create_mesh_obj("_tmp_jack_boss", make_jack_boss_bm(), col, weighted_normal=False)
     apply_boolean_ops(ob_plate, [("UNION", ob_boss)], solver="EXACT")
 
-    # 3. Cut all 4 bottom port apertures cleanly through BottomPortPlate (Z in [-0.5..3.5 mm])
+    # 3. Cut all 4 bottom port apertures cleanly through BottomPortPlate (Z in [-0.8..3.5 mm])
     cut_ops = [
         ("DIFFERENCE", create_mesh_obj("_tmp_mic", make_prism_z_bm(circle_2d(MIC_X, MIC_Y, MIC_D * 0.5, 24), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_usb", make_prism_z_bm(micro_usb_2d(USB_X, USB_Y, USB_W, USB_H), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
-        ("DIFFERENCE", create_mesh_obj("_tmp_jack", make_prism_z_bm(circle_2d(JACK_X, JACK_Y, JACK_OD * 0.5, 36), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
+        ("DIFFERENCE", create_mesh_obj("_tmp_jack", make_prism_z_bm(circle_2d(JACK_X, JACK_Y, JACK_OD * 0.5, 44), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_lan", make_prism_z_bm(pill_2d(LAN_X, LAN_Y, LAN_W, LAN_H, 0.0, 8), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
     ]
     apply_boolean_ops(ob_plate, cut_ops, solver="EXACT")
-    finish_mesh(ob_plate, sharp_deg=35.0, weighted_normal=True)
+    finish_mesh(ob_plate, sharp_deg=45.0, weighted_normal=True)
     objs.append(ob_plate)
 
-    # Dark cavity plugs recessed cleanly inside apertures
-    objs.append(create_mesh_obj(f"{prefix}_MicCavity", make_prism_z_bm(circle_2d(MIC_X, MIC_Y, MIC_D * 0.44, 24), 0.70 * MM, 1.95 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
-    objs.append(create_mesh_obj(f"{prefix}_LanCavity", make_prism_z_bm(pill_2d(LAN_X, LAN_Y, LAN_W - 0.1 * MM, LAN_H - 0.1 * MM, 0.0, 8), 0.70 * MM, 1.95 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
-    objs.append(create_mesh_obj(f"{prefix}_USBCavity", make_prism_z_bm(micro_usb_2d(USB_X, USB_Y, USB_W - 0.68 * MM, USB_H - 0.68 * MM), 1.50 * MM, 2.05 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
-    objs.append(create_mesh_obj(f"{prefix}_JackCavity", make_prism_z_bm(circle_2d(JACK_X, JACK_Y, JACK_ID * 0.48, 36), 1.50 * MM, 2.05 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
+    # Dark cavity plugs recessed cleanly inside apertures (preserving authentic aperture depth)
+    objs.append(create_mesh_obj(f"{prefix}_MicCavity", make_prism_z_bm(circle_2d(MIC_X, MIC_Y, MIC_D * 0.44, 24), 1.15 * MM, 2.30 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
+    objs.append(create_mesh_obj(f"{prefix}_LanCavity", make_prism_z_bm(pill_2d(LAN_X, LAN_Y, LAN_W - 0.1 * MM, LAN_H - 0.1 * MM, 0.0, 8), 1.15 * MM, 2.30 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
+    objs.append(create_mesh_obj(f"{prefix}_USBCavity", make_prism_z_bm(micro_usb_2d(USB_X, USB_Y, USB_W - 0.68 * MM, USB_H - 0.68 * MM), 1.55 * MM, 2.30 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
+    objs.append(create_mesh_obj(f"{prefix}_JackCavity", make_prism_z_bm(circle_2d(JACK_X, JACK_Y, JACK_ID * 0.48, 40), 1.55 * MM, 2.30 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
 
     # Micro-USB dark gunmetal sleeve + tongue
     bm_usb = bmesh.new()
     outer_u = micro_usb_2d(USB_X, USB_Y, USB_W - 0.04 * MM, USB_H - 0.04 * MM)
     inner_u = micro_usb_2d(USB_X, USB_Y, USB_W - 0.62 * MM, USB_H - 0.62 * MM)
     nu = len(outer_u)
-    vo_b = [bm_usb.verts.new((x, y, 0.46 * MM)) for x, y in outer_u]
-    vo_t = [bm_usb.verts.new((x, y, 2.05 * MM)) for x, y in outer_u]
-    vi_b = [bm_usb.verts.new((x, y, 0.46 * MM)) for x, y in inner_u]
-    vi_t = [bm_usb.verts.new((x, y, 2.05 * MM)) for x, y in inner_u]
+    vo_b = [bm_usb.verts.new((x, y, 0.28 * MM)) for x, y in outer_u]
+    vo_t = [bm_usb.verts.new((x, y, 2.25 * MM)) for x, y in outer_u]
+    vi_b = [bm_usb.verts.new((x, y, 0.28 * MM)) for x, y in inner_u]
+    vi_t = [bm_usb.verts.new((x, y, 2.25 * MM)) for x, y in inner_u]
     for i in range(nu):
         j = (i + 1) % nu
         bm_usb.faces.new([vo_b[j], vo_b[i], vi_b[i], vi_b[j]])
@@ -968,22 +999,26 @@ def build_bottom_ports(prefix: str, col, mats: dict) -> list:
 
     tongue_pts = [(USB_X - 2.2 * MM, USB_Y - 0.30 * MM), (USB_X + 2.2 * MM, USB_Y - 0.30 * MM),
                   (USB_X + 2.2 * MM, USB_Y + 0.30 * MM), (USB_X - 2.2 * MM, USB_Y + 0.30 * MM)]
-    objs.append(create_mesh_obj(f"{prefix}_MicroUSB_Tongue", make_prism_z_bm(tongue_pts, 0.85 * MM, 1.65 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
+    objs.append(create_mesh_obj(f"{prefix}_MicroUSB_Tongue", make_prism_z_bm(tongue_pts, 0.68 * MM, 1.65 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
 
-    # 3.5mm Audio Jack glossy black inner collar flush inside protruding white/black boss at Z=0.04 mm
+    # 3.5mm Audio Jack glossy black inner collar extending cleanly to Z=0.18 mm with micro-beveled bottom lip
     bm_jk = bmesh.new()
-    segs_j = 36
+    segs_j = 44
     ro_j, ri_j = JACK_OD * 0.5 - 0.02 * MM, JACK_ID * 0.5
-    vo_jb = [bm_jk.verts.new((JACK_X + ro_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ro_j * math.sin(2 * math.pi * k / segs_j), 0.04 * MM)) for k in range(segs_j)]
-    vo_jt = [bm_jk.verts.new((JACK_X + ro_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ro_j * math.sin(2 * math.pi * k / segs_j), 1.95 * MM)) for k in range(segs_j)]
-    vi_jb = [bm_jk.verts.new((JACK_X + ri_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ri_j * math.sin(2 * math.pi * k / segs_j), 0.04 * MM)) for k in range(segs_j)]
-    vi_jt = [bm_jk.verts.new((JACK_X + ri_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ri_j * math.sin(2 * math.pi * k / segs_j), 1.95 * MM)) for k in range(segs_j)]
+    vo_jb = [bm_jk.verts.new((JACK_X + ro_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ro_j * math.sin(2 * math.pi * k / segs_j), 0.18 * MM)) for k in range(segs_j)]
+    vo_jt = [bm_jk.verts.new((JACK_X + ro_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ro_j * math.sin(2 * math.pi * k / segs_j), 2.25 * MM)) for k in range(segs_j)]
+    vi_jb = [bm_jk.verts.new((JACK_X + ri_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ri_j * math.sin(2 * math.pi * k / segs_j), 0.18 * MM)) for k in range(segs_j)]
+    vi_jt = [bm_jk.verts.new((JACK_X + ri_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ri_j * math.sin(2 * math.pi * k / segs_j), 2.25 * MM)) for k in range(segs_j)]
     for k in range(segs_j):
         k2 = (k + 1) % segs_j
         bm_jk.faces.new([vo_jb[k2], vo_jb[k], vi_jb[k], vi_jb[k2]])
         bm_jk.faces.new([vo_jt[k], vo_jt[k2], vi_jt[k2], vi_jt[k]])
         bm_jk.faces.new([vo_jb[k], vo_jb[k2], vo_jt[k2], vo_jt[k]])
         bm_jk.faces.new([vi_jb[k2], vi_jb[k], vi_jt[k], vi_jt[k2]])
+    bmesh.ops.recalc_face_normals(bm_jk, faces=bm_jk.faces)
+    bm_jk.edges.ensure_lookup_table()
+    edges_bot = [e for e in bm_jk.edges if all(abs(v.co.z - 0.18 * MM) < 1e-6 for v in e.verts)]
+    bmesh.ops.bevel(bm_jk, geom=edges_bot, offset=0.05 * MM, segments=2, affect="EDGES", clamp_overlap=True, profile=0.5)
     bmesh.ops.recalc_face_normals(bm_jk, faces=bm_jk.faces)
     objs.append(create_mesh_obj(f"{prefix}_AudioJack_Ring", bm_jk, col, mat=mats["dark_gloss"], sharp_deg=40.0))
 
@@ -1264,7 +1299,7 @@ def create_colorway_materials(variant: str) -> dict:
         recess_col = (0.28, 0.27, 0.25)
         key_col = (0.72, 0.705, 0.67)
         mats = {
-            "body": _make_pbr_mat(p + "Body", body_col, roughness=0.14, coat=0.95, coat_rough=0.04, noise_rough=0.02),
+            "body": _make_pbr_mat(p + "Body", body_col, roughness=0.12, coat=0.95, coat_rough=0.035, noise_rough=0.02),
             "body_recess": _make_pbr_mat(p + "BodyRecess", recess_col, roughness=0.45, coat=0.15, coat_rough=0.18),
             "keycap": _make_pbr_mat(p + "Keycap", key_col, roughness=0.16, coat=0.35, coat_rough=0.06),
             "trim_rim": _make_pbr_mat(p + "TrimRim", (0.76, 0.63, 0.54), metallic=0.96, roughness=0.13, noise_rough=0.01),
@@ -1285,7 +1320,7 @@ def create_colorway_materials(variant: str) -> dict:
         key_col = (0.010, 0.0105, 0.012)
         orange_col = (0.94, 0.33, 0.018)
         mats = {
-            "body": _make_pbr_mat(p + "Body", body_col, roughness=0.13, coat=1.0, coat_rough=0.035, noise_rough=0.02),
+            "body": _make_pbr_mat(p + "Body", body_col, roughness=0.12, coat=1.0, coat_rough=0.035, noise_rough=0.02),
             "body_recess": _make_pbr_mat(p + "BodyRecess", recess_col, roughness=0.30, coat=0.3),
             "keycap": _make_pbr_mat(p + "Keycap", key_col, roughness=0.15, coat=0.35, coat_rough=0.06),
             "trim_rim": _make_pbr_mat(p + "TrimRim", (0.48, 0.23, 0.08), metallic=0.88, roughness=0.22, noise_rough=0.02),
@@ -1307,7 +1342,6 @@ def create_colorway_materials(variant: str) -> dict:
         "crystal_cap": _make_crystal_keycap_mat(p + "CrystalKeycap", is_black),
         "lens_glass": _make_lens_glass_mat(p + "LensGlass"),
         "acoustic_mesh": _make_perforated_mesh_mat(p + "AcousticMesh", is_black),
-        "dark_bezel": _make_pbr_mat(p + "DarkScreenBezel", (0.022, 0.024, 0.028), roughness=0.28),
         "dark_gunmetal": _make_pbr_mat(p + "DarkGunmetal", (0.07, 0.075, 0.085), metallic=0.90, roughness=0.18),
         "dark_gloss": _make_pbr_mat(p + "DarkGloss", dark_gloss_col, roughness=0.10, coat=0.9),
         "dark_matte": _make_pbr_mat(p + "DarkMatte", (0.025, 0.025, 0.028), roughness=0.55),
@@ -1367,7 +1401,7 @@ def build_phone(variant: str, offset_x: float):
     bm_sh = make_prism_y_bm(rounded_rect_2d(0.0, body_cz, W, body_h, R_CORNER, 12), Y_SHELL_FRONT, Y_SHELL_BACK, bevel_front=0.10 * MM, bevel_back=0.10 * MM, segs=2)
     ob_sh = create_mesh_obj(f"{prefix}_FrontShell", bm_sh, col, mat=mats["front_face"], sharp_deg=35.0, weighted_normal=False)
     shell_cuts = [
-        ("DIFFERENCE", create_mesh_obj("_tmp_s_scr", make_prism_y_bm(rounded_rect_2d(SCR_CX, SCR_CZ, SCR_WIN_W + 0.10 * MM, SCR_WIN_H + 0.10 * MM, 0.30 * MM, 4), Y_SHELL_FRONT - 0.5 * MM, -4.85 * MM), col, weighted_normal=False)),
+        ("DIFFERENCE", create_mesh_obj("_tmp_s_scr", make_prism_y_bm(rounded_rect_2d(SCR_CX, SCR_CZ, SCR_WIN_W, SCR_WIN_H, 0.25 * MM, 4), Y_SHELL_FRONT - 0.5 * MM, -5.55 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_s_ear", make_prism_y_bm(pill_2d(EAR_CX, EAR_CZ, EAR_W + 0.64 * MM, EAR_H + 0.64 * MM, 0.0, 10), Y_SHELL_FRONT - 0.5 * MM, -5.20 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_s_dpad", make_prism_y_bm(circle_2d(DPAD_CX, DPAD_CZ, dpad_well_d * 0.5, 56), Y_SHELL_FRONT - 0.5 * MM, -5.55 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_s_softL", make_prism_y_bm(soft_l_well, Y_SHELL_FRONT - 0.5 * MM, -5.55 * MM), col, weighted_normal=False)),
@@ -1379,20 +1413,14 @@ def build_phone(variant: str, offset_x: float):
     project_planar_uv(ob_sh, "-Y", -HALF_W, HALF_W, 0.0, H, flip_x=False)
     objs.append(ob_sh)
 
-    # 4. Non-Laminated Recessed Screen + Inner Dark Bezel Wall + Earpiece Halo & Mesh
-    # 4a. Dark satin ScreenInnerBezel frame spanning Y = [-6.36 .. -5.24] (crisp 1-seg chamfer, zero corner fold)
-    bez_o = rounded_rect_2d(SCR_CX, SCR_CZ, SCR_WIN_W + 0.04 * MM, SCR_WIN_H + 0.04 * MM, 0.30 * MM, 3)
-    bez_i = rounded_rect_2d(SCR_CX, SCR_CZ, 36.60 * MM, 48.80 * MM, 0.30 * MM, 3)
-    bm_bez = make_ring_y_bm(bez_o, bez_i, -6.36 * MM, -5.24 * MM, bevel_front=0.06 * MM, segs=1)
-    objs.append(create_mesh_obj(f"{prefix}_ScreenInnerBezel", bm_bez, col, mat=mats["dark_bezel"], sharp_deg=35.0))
-
-    # 4b. Recessed 2.4" QVGA Active Display sitting at Y = [-5.30 .. -4.92] (1.50 mm below outer FrontGlass!)
-    bm_scr = make_prism_y_bm(rounded_rect_2d(SCR_CX, SCR_CZ, 36.68 * MM, 48.88 * MM, 0.10 * MM, 3), -5.30 * MM, -4.92 * MM)
+    # 4. Non-Laminated Subtle-Recessed Screen (no gray inner bezel) + Earpiece Halo & Mesh
+    # 4a. Recessed 2.4" QVGA Active Display filling window at Y = [-6.04 .. -5.60] (0.30 mm behind FrontShell, 0.76 mm beneath FrontGlass)
+    bm_scr = make_prism_y_bm(rounded_rect_2d(SCR_CX, SCR_CZ, SCR_LCD_W, SCR_LCD_H, 0.12 * MM, 3), Y_LCD_FRONT, -5.60 * MM)
     ob_scr = create_mesh_obj(f"{prefix}_ScreenLCD", bm_scr, col, mat=mats["screen"], sharp_deg=35.0)
-    project_planar_uv(ob_scr, "-Y", SCR_CX - 36.68 * MM * 0.5, SCR_CX + 36.68 * MM * 0.5, SCR_CZ - 48.88 * MM * 0.5, SCR_CZ + 48.88 * MM * 0.5, flip_x=False)
+    project_planar_uv(ob_scr, "-Y", SCR_CX - SCR_LCD_W * 0.5, SCR_CX + SCR_LCD_W * 0.5, SCR_CZ - SCR_LCD_H * 0.5, SCR_CZ + SCR_LCD_H * 0.5, flip_x=False)
     objs.append(ob_scr)
 
-    # 4c. Contoured Earpiece Bezel Collar (>=0.28mm radial wall) + Dark Acoustic Mesh sitting cleanly behind Collar
+    # 4b. Contoured Earpiece Bezel Collar (>=0.28mm radial wall) + Dark Acoustic Mesh sitting cleanly behind Collar
     ear_o = pill_2d(EAR_CX, EAR_CZ, EAR_W + 0.58 * MM, EAR_H + 0.58 * MM, 0.0, 10)
     ear_i = pill_2d(EAR_CX, EAR_CZ, EAR_W, EAR_H, 0.0, 10)
     bm_ear_rim = make_ring_y_bm(ear_o, ear_i, -6.48 * MM, -5.92 * MM, bevel_front=0.14 * MM, segs=2)
@@ -1418,16 +1446,17 @@ def build_phone(variant: str, offset_x: float):
     bm_sb_r = make_prism_y_bm(pill_2d(+SOFT_X + SOFT_KEY_W * 0.5 - bar_w_s * 0.5, SOFT_CZ, bar_w_s, 0.80 * MM, 0.0, 8), -7.12 * MM, -6.00 * MM, bevel_front=0.16 * MM, segs=2)
     objs.append(create_mesh_obj(f"{prefix}_SoftkeyBar_R", bm_sb_r, col, mat=mats["accent"], sharp_deg=45.0))
 
-    # 6. MidFrameBand (Y in [-2.24 .. +0.26], razor-tight 0.04mm seams, unbroken across Micro-USB & contoured tightly around 3.5mm boss)
+    # 6. MidFrameBand (Y in [-2.24 .. +0.26], razor-tight 0.04mm seams, notched directly around Micro-USB & 3.5mm AudioJack_Ring)
     mid_outer = rounded_rect_2d(0.0, body_cz, W, body_h, R_CORNER, 12)
     mid_inner = rounded_rect_2d(0.0, body_cz, 44.2 * MM, body_h - 2.8 * MM, 2.10 * MM, 12)
     bm_mid = make_ring_y_bm(mid_outer, mid_inner, Y_MID_FRONT, Y_MID_BACK, bevel_front=0.10 * MM, bevel_back=0.10 * MM, segs=2)
     ob_mid = create_mesh_obj(f"{prefix}_MidFrameBand", bm_mid, col, mat=mats["mid_band"], sharp_deg=35.0, weighted_normal=False)
-    # Contoured scallop ONLY on rear edge around the 3.5mm boss (keeping -2.24..-1.74 mm uninterrupted!)
-    mid_cut_boss = create_mesh_obj("_tmp_m_boss", make_prism_z_bm(circle_2d(JACK_X, JACK_Y, JACK_BOSS_R + 0.04 * MM, 40), -0.5 * MM, 1.95 * MM), col, weighted_normal=False)
-    mid_cut_clip = create_mesh_obj("_tmp_m_frontclip", make_prism_z_bm([(-25 * MM, -5 * MM), (25 * MM, -5 * MM), (25 * MM, -1.74 * MM), (-25 * MM, -1.74 * MM)], -1.0 * MM, 3.0 * MM), col, weighted_normal=False)
-    apply_boolean_ops(mid_cut_boss, [("DIFFERENCE", mid_cut_clip)], solver="EXACT")
-    apply_boolean_ops(ob_mid, [("DIFFERENCE", mid_cut_boss)], solver="EXACT")
+    # Precise bottom notches straddling 3.5mm AudioJack_Ring & Micro-USB while preserving continuous front copper/orange bridge
+    mid_cuts = [
+        ("DIFFERENCE", create_mesh_obj("_tmp_m_jack", make_prism_z_bm(circle_2d(JACK_X, JACK_Y, JACK_OD * 0.5 + 0.03 * MM, 44), -0.5 * MM, 2.50 * MM), col, weighted_normal=False)),
+        ("DIFFERENCE", create_mesh_obj("_tmp_m_usb", make_prism_z_bm(micro_usb_2d(USB_X, USB_Y, USB_W + 0.06 * MM, USB_H + 0.06 * MM), -0.5 * MM, 2.50 * MM), col, weighted_normal=False)),
+    ]
+    apply_boolean_ops(ob_mid, mid_cuts, solver="EXACT")
     finish_mesh(ob_mid, sharp_deg=35.0, weighted_normal=True)
     objs.append(ob_mid)
 

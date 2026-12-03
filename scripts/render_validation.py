@@ -94,7 +94,7 @@ def render_validation_views(samples: int = 64):
         render_shot(f"{variant}_front.png", (760, 1080), (ox, -0.31, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
         render_shot(f"{variant}_back.png", (760, 1080), (ox, +0.31, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
         render_shot(f"{variant}_right.png", (620, 1080), (ox + 0.30, 0.0, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
-        render_shot(f"{variant}_bottom.png", (960, 680), (ox, +0.018, -0.135), (ox, 0.001, 0.0), 100.0, sw, sb, False, True)
+        render_shot(f"{variant}_bottom.png", (960, 680), (ox, +0.010, -0.118), (ox, 0.000, 0.0), 100.0, sw, sb, False, True)
         # Oblique keypad + unified softkey crystal cap macro matching 细节/8.jpg!
         render_shot(
             f"{variant}_keypad_macro.png", (900, 675),
@@ -102,6 +102,13 @@ def render_validation_views(samples: int = 64):
             lens=72.0, show_w=sw, show_b=sb, show_floor=False, bot_fill=True,
             up_hint=(-0.48, 0.20, 0.85),
         )
+
+    # Low-angle dual rear bottom closeup verifying flush conformal U-bay & smooth 3.5mm arch
+    render_shot(
+        "dual_back_bottom_check.png", (1200, 720),
+        (0.034, +0.105, +0.014), (0.034, +0.003, +0.008),
+        lens=85.0, show_w=True, show_b=True, show_floor=True, bot_fill=True,
+    )
 
     # White left (-X) dark-backdrop side profile matching 细节/3.jpg!
     render_shot(
@@ -254,30 +261,32 @@ def compose_all_sheets():
         [
             ("REF Side Protruding Keys (细节/3.jpg)", os.path.join(DET_DIR, "3.jpg"), 0),
             ("RENDER White Left Profile (-X Tight Seams)", os.path.join(VAL_DIR, "white_left_profile.png"), 0),
-            ("REF Non-Laminated LCD (细节/4.jpg)", os.path.join(DET_DIR, "4.jpg"), 0),
-            ("RENDER White Non-Laminated Screen & 3.5mm Boss", os.path.join(VAL_DIR, "white_screen_angle.png"), 0),
+            ("REF Non-Laminated Screen (白色/18.webp)", os.path.join(REF_DIR, "白色", "18.webp"), 0),
+            ("RENDER White Non-Laminated Screen", os.path.join(VAL_DIR, "white_screen_angle.png"), 0),
         ],
         cols=4,
         out_name="compare_screen_side.png",
         cell_w=460,
         cell_h=540,
-        title="BBK i518 v2 Side Key Relief, Tight Seams & Non-Laminated Recessed Screen",
+        title="BBK i518 v3 Side Key Relief, Tight Seams & Non-Laminated Recessed Screen",
     )
 
     build_comparison_sheet(
         [
+            ("REF White Bottom (白色/8.webp)", os.path.join(REF_DIR, "白色", "8.webp"), -90),
+            ("RENDER White Straight Bottom (Z=0)", os.path.join(VAL_DIR, "white_bottom.png"), 0),
+            ("REF Black Bottom (黑色/6.webp)", os.path.join(REF_DIR, "黑色", "6.webp"), 0),
+            ("RENDER Black Straight Bottom (Z=0)", os.path.join(VAL_DIR, "black_bottom.png"), 0),
             ("REF Bottom Port Profile (细节/5.jpg)", os.path.join(DET_DIR, "5.jpg"), 0),
             ("RENDER White Bottom 3/4 Front", os.path.join(VAL_DIR, "white_bottom_front34.png"), 0),
             ("REF Rear Bottom U-Bay (细节/9.jpg)", os.path.join(DET_DIR, "9.jpg"), 0),
             ("RENDER White Rear-Bottom 3/4", os.path.join(VAL_DIR, "white_back_bottom34.png"), 0),
-            ("RENDER White Straight Bottom (Z=0)", os.path.join(VAL_DIR, "white_bottom.png"), 0),
-            ("RENDER Black Straight Bottom (Z=0)", os.path.join(VAL_DIR, "black_bottom.png"), 0),
         ],
-        cols=3,
+        cols=4,
         out_name="compare_bottom_detail.png",
-        cell_w=540,
-        cell_h=420,
-        title="BBK i518 v2 Bottom Charging, 3.5mm Protruding Boss & Contoured Copper Band",
+        cell_w=460,
+        cell_h=380,
+        title="BBK i518 v3 Bottom Charging, Conformal 3.5mm Arch & Midframe Notches",
     )
 
     build_comparison_sheet(
