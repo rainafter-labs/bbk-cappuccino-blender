@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import struct
 import zipfile
+import zlib
 
 EXPECTED_KEY_IDS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "STAR", "0", "HASH"]
 EXPECTED_REQUIRED_KEYS = set(EXPECTED_KEY_IDS) | {"OK", "DPAD", "SOFTKEY_L", "SOFTKEY_R"}
@@ -96,6 +97,63 @@ def collect_subtree_node_names(nodes: list[dict], root_idx: int) -> set[str]:
             names.add(node["name"])
         stack.extend(node.get("children", []))
     return names
+
+
+def decode_png_rgb(raw: bytes) -> tuple[int, int, int, bytes]:
+    """使用纯 Python 标准库解码 8-bit 非隔行 PNG 图像像素行（支持滤波类型 0–4）。"""
+    assert raw[:8] == b"\x89PNG\r\n\x1a\n", "Not a valid PNG signature"
+    pos = 8
+    width = height = bit_depth = color_type = 0
+    idat_chunks = []
+    while pos < len(raw):
+        chunk_len, chunk_type = struct.unpack_from(">I4s", raw, pos)
+        pos += 8
+        payload = raw[pos : pos + chunk_len]
+        pos += chunk_len + 4  # skip CRC
+        if chunk_type == b"IHDR":
+            width, height, bit_depth, color_type, comp, flt, interlace = struct.unpack(">IIBBBBB", payload)
+            assert bit_depth == 8 and comp == 0 and flt == 0 and interlace == 0, (
+                f"Unsupported PNG IHDR: depth={bit_depth}, color={color_type}, interlace={interlace}"
+            )
+        elif chunk_type == b"IDAT":
+            idat_chunks.append(payload)
+        elif chunk_type == b"IEND":
+            break
+
+    bpp = {0: 1, 2: 3, 6: 4}[color_type]
+    stride = width * bpp
+    decomp = zlib.decompress(b"".join(idat_chunks))
+    out = bytearray(height * stride)
+
+    for y in range(height):
+        src_off = y * (stride + 1)
+        ftype = decomp[src_off]
+        row_in = decomp[src_off + 1 : src_off + 1 + stride]
+        dst_off = y * stride
+        prev_off = (y - 1) * stride
+        for i in range(stride):
+            x = row_in[i]
+            a = out[dst_off + i - bpp] if i >= bpp else 0
+            b = out[prev_off + i] if y > 0 else 0
+            c = out[prev_off + i - bpp] if (y > 0 and i >= bpp) else 0
+            if ftype == 0:
+                val = x
+            elif ftype == 1:
+                val = (x + a) & 0xFF
+            elif ftype == 2:
+                val = (x + b) & 0xFF
+            elif ftype == 3:
+                val = (x + ((a + b) >> 1)) & 0xFF
+            elif ftype == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                val = (x + pr) & 0xFF
+            else:
+                raise AssertionError(f"Unsupported PNG filter type {ftype}")
+            out[dst_off + i] = val
+
+    return width, height, bpp, bytes(out)
 
 
 def count_mesh_tris(gltf: dict, mesh_idx: int) -> int:
@@ -267,6 +325,7 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
 
     glb_images = gltf.get("images", [])
     assert len(glb_images) == len(manifest["textures"]), "Manifest texture count mismatch"
+    image_raw_by_name = {}
     for idx, (img_info, m_tex) in enumerate(zip(glb_images, manifest["textures"])):
         bv = gltf["bufferViews"][img_info["bufferView"]]
         start = bv.get("byteOffset", 0)
@@ -274,6 +333,29 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
         assert raw[:8] == b"\x89PNG\r\n\x1a\n", f"Image[{idx}] is not valid PNG"
         w, h = struct.unpack_from(">II", raw, 16)
         assert [w, h] == m_tex["size"], f"Image[{idx}] size {[w, h]} != manifest {m_tex['size']}"
+        if "name" in img_info:
+            image_raw_by_name[img_info["name"]] = raw
+
+    # 防回归校验：AcousticMesh 必须具备冲孔网对比度与凹凸法线梯度
+    for variant in ("White", "Black"):
+        base_name = f"T_Web_{variant}_AcousticMesh_BaseColor"
+        norm_name = f"T_Web_{variant}_AcousticMesh_Normal"
+        assert base_name in image_raw_by_name, f"Missing {base_name}"
+        assert norm_name in image_raw_by_name, f"Missing {norm_name}"
+
+        _, _, bpp_b, px_b = decode_png_rgb(image_raw_by_name[base_name])
+        lums = [px_b[i] for i in range(0, len(px_b), bpp_b)]
+        contrast = max(lums) - min(lums)
+        assert contrast >= 40, (
+            f"{base_name} lacks acoustic perforation contrast: min={min(lums)}, max={max(lums)}"
+        )
+
+        _, _, bpp_n, px_n = decode_png_rgb(image_raw_by_name[norm_name])
+        assert bpp_n >= 3, f"Expected RGB normal map for {norm_name}, got bpp={bpp_n}"
+        rs = px_n[0::bpp_n]
+        gs = px_n[1::bpp_n]
+        assert min(rs) <= 113 or max(rs) >= 143, f"{norm_name} R channel appears flat: [{min(rs)}, {max(rs)}]"
+        assert min(gs) <= 113 or max(gs) >= 143, f"{norm_name} G channel appears flat: [{min(gs)}, {max(gs)}]"
 
     # 7. Bundle 目录合规与 zip / SHA256SUMS 校验
     for req in ("LICENSE", "ATTRIBUTION.md", "LICENSES/GPL-2.0-or-later.txt", "LICENSES/CC-BY-SA-4.0.txt", "LICENSES/OFL-1.1.txt"):
