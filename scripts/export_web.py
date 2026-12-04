@@ -1170,11 +1170,9 @@ def rebuild_variant_materials(variant: str, args: argparse.Namespace, tmp_dir: P
             nt, bsdf = _rebuild_principled_base(mat)
             mat.surface_render_method = "BLENDED"
             bsdf.inputs["Base Color"].default_value = (0.992, 0.992, 0.994, 1.0)
-            bsdf.inputs["Roughness"].default_value = 0.015
+            bsdf.inputs["Roughness"].default_value = 0.0
             bsdf.inputs["IOR"].default_value = 1.49
             bsdf.inputs["Transmission Weight"].default_value = 1.0
-            bsdf.inputs["Coat Weight"].default_value = 0.25
-            bsdf.inputs["Coat Roughness"].default_value = 0.015
             _attach_gltf_output(nt, thickness=0.42 * MM)
 
         elif slot == "CrystalKeycap":
@@ -1184,8 +1182,6 @@ def rebuild_variant_materials(variant: str, args: argparse.Namespace, tmp_dir: P
             bsdf.inputs["Roughness"].default_value = 0.012
             bsdf.inputs["IOR"].default_value = 1.49
             bsdf.inputs["Transmission Weight"].default_value = 0.98
-            bsdf.inputs["Coat Weight"].default_value = 0.55
-            bsdf.inputs["Coat Roughness"].default_value = 0.012
             _attach_gltf_output(nt, thickness=0.50 * MM)
 
         elif slot == "LensGlass":

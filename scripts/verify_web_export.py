@@ -301,11 +301,20 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
         assert "KHR_materials_transmission" in ck_ext
         assert abs(ck_ext["KHR_materials_ior"]["ior"] - 1.49) < 1e-4
         assert abs(ck_ext["KHR_materials_volume"]["thicknessFactor"] - 0.0005) < 1e-5
+        assert ck_ext.get("KHR_materials_clearcoat", {}).get("clearcoatFactor", 0.0) == 0.0, (
+            f"{variant} CrystalKeycap should not stack clearcoat over transmission"
+        )
 
         fg_mat = materials[mat_names[f"M_i518_{variant}_FrontGlass"]]
         fg_ext = fg_mat.get("extensions", {})
         assert "KHR_materials_transmission" in fg_ext
         assert abs(fg_ext["KHR_materials_ior"]["ior"] - 1.49) < 1e-4
+        assert fg_ext.get("KHR_materials_clearcoat", {}).get("clearcoatFactor", 0.0) == 0.0, (
+            f"{variant} FrontGlass should not stack clearcoat over transmission"
+        )
+        assert fg_mat.get("pbrMetallicRoughness", {}).get("roughnessFactor", 1.0) <= 1e-4, (
+            f"{variant} FrontGlass roughnessFactor must be 0.0 to avoid transmission mip blur"
+        )
 
         dm_mat = materials[mat_names[f"M_i518_{variant}_DarkMatte"]]
         assert "KHR_materials_unlit" in dm_mat.get("extensions", {})
