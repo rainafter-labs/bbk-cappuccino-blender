@@ -1212,10 +1212,17 @@ def _make_perforated_mesh_mat(name: str, is_black: bool) -> bpy.types.Material:
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
 
     tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    comb = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    nt.links.new(sep.outputs["X"], comb.inputs["X"])
+    nt.links.new(sep.outputs["Z"], comb.inputs["Y"])
+
     vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.voronoi_dimensions = "2D"
     vor.inputs["Scale"].default_value = 2050.0
     vor.inputs["Randomness"].default_value = 0.0
-    nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
+    nt.links.new(comb.outputs["Vector"], vor.inputs["Vector"])
 
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.28
