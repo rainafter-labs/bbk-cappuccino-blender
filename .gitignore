@@ -13,3 +13,6 @@ scratch/
 # Local-only reference photos and full validation outputs
 assets/references/
 validation/
+
+# Web asset export outputs
+dist/
