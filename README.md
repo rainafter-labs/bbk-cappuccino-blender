@@ -100,11 +100,14 @@ flowchart LR
 - `scripts/build_i518.py`：生成模型、材质、灯光与相机。
 - `scripts/generate_textures.py`：使用 Cairo 生成 13 张纹理。
 - `scripts/render_validation.py`：输出本地验证渲染、按需合成对照板，并同步 8 张预览图至 `docs/assets/`。
+- `scripts/export_web.py`：只读 `i518.blend`，在内存中拆分数字键、置中按键枢轴、烘焙缝隙 AO / 粗糙度 / 声学网贴图并生成锚点，导出未压缩原始 Web 资产包（`dist/web/`、`bbk-i518-web-<ver>.zip` 与 `SHA256SUMS`）。
+- `scripts/verify_web_export.py`：不依赖 Blender 的纯 Python 校验脚本，核对 GLB 节点、`manifest.json`、三角面数、屏幕 UV、锚点朝向、KHR 扩展、UV2 AO 与打包哈希。
 - `textures/`：`T_i518_*.png` 纹理。
 - `docs/assets/`：README 中展示的 8 张预览渲染图（由 `render_validation.py` 自动同步）。
 - `assets/fonts/`：3 个 SIL Open Font License 1.1 开源字体（`LiberationSans-Regular.ttf`、`LiberationSans-Bold.ttf`、`NotoSansSC-Bold.otf`）、`fonts.conf`、`OFL.txt` 与 `NOTICE.txt`。
 - `assets/references/`（仅本地，已 `.gitignore`）：参考照片目录，不随仓库分发。
 - `validation/`（仅本地，已 `.gitignore`）：完整 17 张机位图、展示板与对照板输出目录，不随仓库分发。
+- `dist/`（仅本地，已 `.gitignore`）：Web 资产包导出产物目录，不随仓库提交，以 GitHub Release 附件形式发布。
 - `.blender_project/project.toml`：Blender 项目信息。
 - `AGENTS.md`、`.agents/skills/`：协作规范与提交信息技能。
 - `README.md`、`README_en.md`：中英文说明。
@@ -144,6 +147,28 @@ blender --background i518.blend --python scripts/render_validation.py
 向本地 `validation/` 输出 17 张机位图、按需合成对照板，并将 README 引用的 8 张预览图同步至 `docs/assets/`。渲染结束后恢复场景的相机、分辨率与采样设置。
 
 修改纹理后，应按 1 → 2 → 3 的顺序重新执行。仅替换 `textures/` 中的文件不会更新 `.blend` 内已打包的纹理；仅重建模型而不重新渲染，则无法发现视觉回归。
+
+### 4. 导出 Web 资产包
+
+```bash
+blender --background i518.blend --python-exit-code 1 --python scripts/export_web.py -- --out dist/web --version 1.0.0
+python3 scripts/verify_web_export.py --dir dist/web --zip dist/bbk-i518-web-1.0.0.zip --sums dist/SHA256SUMS --blend i518.blend
+```
+
+`export_web.py` 只读取 `i518.blend`，在内存中执行按键拆分与材质烘焙后输出至 `dist/web/` 并打包 `dist/bbk-i518-web-1.0.0.zip` 与 `dist/SHA256SUMS`，**不会回写 `i518.blend`**，也不影响 Cycles 验证渲染路径。
+
+## Web 资产包契约与公开节点 API
+
+导出的资产包面向 `bbk-cappuccino` 桌面壳等实时 3D 前端消费，保持原始未压缩 GLB 与 PNG 贴图（meshopt / Draco / KTX2 压缩由下游桌面壳工具链完成）：
+
+- **包内文件**：`i518.glb`、`manifest.json`、`LICENSE`、`LICENSES/*.txt`、`ATTRIBUTION.md`、`previews/*.png`。
+- **版本与兼容约定**：`manifestVersion: 1`；下列节点命名规则与语义映射视为公开 API，重命名或破坏性结构调整必须升级 `manifestVersion` 并在发布说明中给出迁移表。
+- **坐标系与根节点**：导出 glTF 为 Y-up（`+Y` 向上、`+Z` 为屏幕正面，米制 1:1）。`Root_BBK_i518_White` 与 `Root_BBK_i518_Black` 两个变体根节点位置均已归零 `(0, 0, 0)`。
+- **按键节点与枢轴**：
+  - 数字键按连通岛拆分为 12 个独立节点 `i518_{V}_Key_<id>_{Base,CrystalCap}`（`<id>` 为 `0`–`9`、`STAR`、`HASH`），每个键的 `Base` 与 `CrystalCap` 共用同一键中心枢轴。
+  - 方向环与 OK 键为 `i518_{V}_DpadRing_{Base,CrystalCap}`（`mode: "angular"`）与 `i518_{V}_DpadOK_{Base,CrystalCap}`；左右一体双键软键保持胶囊整体网格并用垂直翘板模式映射：`i518_{V}_SoftkeyL_{Base,CrystalCap}`（`mode: "rocker_v"` → `["LSK", "SEND"]`）与 `i518_{V}_SoftkeyR_{Base,CrystalCap}`（`mode: "rocker_v"` → `["RSK", "POWER"]`）。所有按键枢轴均已置中，且 `manifest.json` 同时记录 `node`（透明键帽）与 `baseNode`（底印底座）。
+- **屏幕占位**：`i518_{V}_ScreenLCD` 使用占位材质 `M_i518_{V}_Screen`（`240 × 320` 比例，glTF 实测 `uvFlipY: false`），前端运行时可直接替换屏幕纹理/着色器。
+- **锚点规范**：每个变体根下提供 5 个空物体 `i518_{V}_Anchor_{USB,Jack,Speaker,Earpiece,Camera}`，统一约定其**局部 `+Z` 轴指向端口、声学孔或镜头的外法线方向**（供音频空间化遮挡与外设插拔使用）。实机 TF / MicroSD 卡槽位于后盖内电池仓右下方，`v1` 暂不导出 `sd` 锚点，将在后续补齐可拆卸后盖与电池仓结构时一并纳入。
 
 ## 尺寸与坐标约定
 

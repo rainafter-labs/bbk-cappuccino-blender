@@ -100,11 +100,14 @@ Board labels use Noto Sans SC Bold, with Liberation Sans Bold as fallback; both 
 - `scripts/build_i518.py`: Builds the model, materials, lights, and cameras.
 - `scripts/generate_textures.py`: Generates the 13 textures with Cairo.
 - `scripts/render_validation.py`: Renders local validation views, builds optional comparison boards, and syncs the 8 preview images to `docs/assets/`.
+- `scripts/export_web.py`: Reads `i518.blend` in read-only mode, splits numeric keys in memory, recenters interactive button pivots, bakes crevice AO / roughness / acoustic mesh maps, creates variant anchors, and writes the uncompressed Web asset bundle (`dist/web/`, `bbk-i518-web-<ver>.zip`, and `SHA256SUMS`).
+- `scripts/verify_web_export.py`: Blender-free pure Python validator checking GLB nodes, `manifest.json`, triangle counts, screen UV orientation, anchor outward axes, KHR extensions, UV2 AO, and archive checksums.
 - `textures/`: `T_i518_*.png` textures.
 - `docs/assets/`: 8 preview renders shown in the README (synced automatically by `render_validation.py`).
 - `assets/fonts/`: 3 SIL Open Font License 1.1 fonts (`LiberationSans-Regular.ttf`, `LiberationSans-Bold.ttf`, `NotoSansSC-Bold.otf`), `fonts.conf`, `OFL.txt`, and `NOTICE.txt`.
 - `assets/references/` (local-only, gitignored): Reference photos directory; not distributed in this repository.
 - `validation/` (local-only, gitignored): Full 17 camera renders, showcase sheet, and comparison boards; not distributed in this repository.
+- `dist/` (local-only, gitignored): Web asset export outputs; not committed to Git and distributed via GitHub Release attachments.
 - `.blender_project/project.toml`: Blender project metadata.
 - `AGENTS.md`, `.agents/skills/`: Collaboration rules and commit-message skills.
 - `README.md`, `README_en.md`: Chinese and English documentation.
@@ -144,6 +147,28 @@ blender --background i518.blend --python scripts/render_validation.py
 Writes 17 camera views and optional boards to the local `validation/` directory, syncs the 8 README preview renders into `docs/assets/`, then restores the scene camera, resolution, and sampling settings.
 
 After changing textures, run steps 1 → 2 → 3 in order. Replacing files in `textures/` does not update the textures packed in the `.blend`; rebuilding without re-rendering will not reveal visual regressions.
+
+### 4. Export the Web Asset Bundle
+
+```bash
+blender --background i518.blend --python-exit-code 1 --python scripts/export_web.py -- --out dist/web --version 1.0.0
+python3 scripts/verify_web_export.py --dir dist/web --zip dist/bbk-i518-web-1.0.0.zip --sums dist/SHA256SUMS --blend i518.blend
+```
+
+`export_web.py` reads `i518.blend` without modifying it, performs key splitting and baking in memory, and writes `dist/web/` alongside `dist/bbk-i518-web-1.0.0.zip` and `dist/SHA256SUMS`. The Cycles validation pipeline remains completely untouched.
+
+## Web Asset Bundle Contract & Public Node API
+
+The exported bundle targets real-time 3D frontends (such as the `bbk-cappuccino` desktop shell) with an uncompressed GLB and PNG textures; downstream consumers handle meshopt / Draco / KTX2 compression:
+
+- **Bundle contents**: `i518.glb`, `manifest.json`, `LICENSE`, `LICENSES/*.txt`, `ATTRIBUTION.md`, and `previews/*.png`.
+- **Versioning**: `manifestVersion: 1`. Node naming patterns and input modes below form the public API; any breaking rename requires bumping `manifestVersion` and listing a migration table in release notes.
+- **Coordinate system & roots**: Exported glTF uses Y-up (`+Y` up, `+Z` front screen, 1:1 meters). Both `Root_BBK_i518_White` and `Root_BBK_i518_Black` are normalized to translation `(0, 0, 0)`.
+- **Key nodes & pivots**:
+  - Numeric keys are split by connected mesh islands into 12 nodes: `i518_{V}_Key_<id>_{Base,CrystalCap}` (`<id>` in `0`–`9`, `STAR`, `HASH`), with each key's `Base` and `CrystalCap` sharing the key center pivot.
+  - Navigation and softkeys: `i518_{V}_DpadRing_{Base,CrystalCap}` (`mode: "angular"`), `i518_{V}_DpadOK_{Base,CrystalCap}`, `i518_{V}_SoftkeyL_{Base,CrystalCap}` (`mode: "rocker_v"` → `["LSK", "SEND"]`), and `i518_{V}_SoftkeyR_{Base,CrystalCap}` (`mode: "rocker_v"` → `["RSK", "POWER"]`). All interactive button pivots are centered, and every key entry in `manifest.json` specifies both `node` (clear cap) and `baseNode` (printed substrate).
+- **Display placeholder**: `i518_{V}_ScreenLCD` uses material `M_i518_{V}_Screen` (`240 × 320` aspect, glTF-verified `uvFlipY: false`) for runtime shader replacement.
+- **Anchors**: Each variant root contains 5 empty nodes `i518_{V}_Anchor_{USB,Jack,Speaker,Earpiece,Camera}`, oriented with their **local `+Z` axis pointing outward** along the port/acoustic/lens normal. On retail units, the TF/MicroSD slot sits inside the battery bay beneath the rear cover; `v1` omits the `sd` anchor, which will be added in a later release together with the removable rear cover and battery bay geometry.
 
 ## Dimensions and Coordinate Conventions
 
