@@ -79,9 +79,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out", default="dist/web", help="Output directory relative to repo root or absolute")
     parser.add_argument("--version", default="1.0.0", help="Asset package semver string")
     parser.add_argument("--zip-out", default=None, help="Output zip archive path")
-    parser.add_argument("--ao-size", type=int, default=1024, help="Crevice AO atlas resolution in pixels")
+    parser.add_argument("--ao-size", type=int, default=2048, help="Crevice AO atlas resolution in pixels")
     parser.add_argument("--ao-samples", type=int, default=32, help="Cycles samples for crevice AO baking")
-    parser.add_argument("--acoustic-size", type=int, default=512, help="Acoustic mesh bake resolution in pixels")
+    parser.add_argument("--acoustic-size", type=int, default=1024, help="Acoustic mesh bake resolution in pixels")
     parser.add_argument("--noise-size", type=int, default=256, help="Tileable roughness noise resolution in pixels")
     parser.add_argument("--skip-ao", action="store_true", help="Skip crevice AO baking (debug only)")
     parser.add_argument("--skip-zip", action="store_true", help="Skip creating release zip archive and SHA256SUMS")
@@ -756,43 +756,89 @@ def _assign_physical_box_uv(obj: bpy.types.Object, tile_m: float = 0.025) -> Non
 def _project_acoustic_non_overlapping_uv(
     spk_obj: bpy.types.Object, pin_obj: bpy.types.Object
 ) -> None:
-    """为共用 AcousticMesh 材质的扬声器与听筒声学网投影非重叠 +Y 平面 UV。"""
-    spk_coords = [v.co for v in spk_obj.data.vertices]
-    pin_coords = [v.co for v in pin_obj.data.vertices]
-    spk_span = max(
-        max(c.x for c in spk_coords) - min(c.x for c in spk_coords),
-        max(c.z for c in spk_coords) - min(c.z for c in spk_coords),
-        1e-6,
-    )
-    # 两个网格共用一致的像素密度，扬声器放左半区、Pinhole 放右半区
-    scale_u = 0.60 / spk_span
-    scale_v = 0.80 / spk_span
+    """为共用 AcousticMesh 材质的扬声器与听筒声学网投影紧凑且不重叠的 +Y 平面 UV。"""
+    def _front_bounds(ob: bpy.types.Object) -> tuple[float, float, float, float]:
+        me = ob.data
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        xs = []
+        zs = []
+        for f in bm.faces:
+            if f.normal.y >= 0.25:
+                for v in f.verts:
+                    xs.append(v.co.x)
+                    zs.append(v.co.z)
+        bm.free()
+        if not xs:
+            raise RuntimeError(f"No +Y front faces found on {ob.name}")
+        return min(xs), max(xs), min(zs), max(zs)
 
-    def _project(ob: bpy.types.Object, u0: float, v0: float, park_uv: tuple[float, float]):
+    s_min_x, s_max_x, s_min_z, s_max_z = _front_bounds(spk_obj)
+    p_min_x, p_max_x, p_min_z, p_max_z = _front_bounds(pin_obj)
+    spk_dx = max(s_max_x - s_min_x, 1e-6)
+    spk_dz = max(s_max_z - s_min_z, 1e-6)
+    pin_dx = max(p_max_x - p_min_x, 1e-6)
+    pin_dz = max(p_max_z - p_min_z, 1e-6)
+
+    margin_uv = 0.03
+    gap_uv = 0.05
+    avail = 0.96 - margin_uv  # 保留 [0.96..1.00] 给侧面安全停放点 (0.985, 0.985)
+
+    # 对比横向并排与纵向堆叠两种紧凑排布，选取像素密度更高者且保持 X/Z 物理等比例
+    scale_h = min((avail - gap_uv) / (spk_dx + pin_dx), avail / max(spk_dz, pin_dz))
+    scale_v = min(avail / max(spk_dx, pin_dx), (avail - gap_uv) / (spk_dz + pin_dz))
+
+    if scale_h >= scale_v:
+        scale = scale_h
+        spk_u0, spk_v0 = margin_uv, margin_uv
+        pin_u0, pin_v0 = margin_uv + spk_dx * scale + gap_uv, margin_uv
+    else:
+        scale = scale_v
+        spk_u0, spk_v0 = margin_uv, margin_uv
+        pin_u0, pin_v0 = margin_uv, margin_uv + spk_dz * scale + gap_uv
+
+    park_uv = (0.985, 0.985)
+
+    def _project(
+        ob: bpy.types.Object,
+        min_x: float,
+        min_z: float,
+        u0: float,
+        v0: float,
+    ) -> tuple[float, float, float, float]:
         me = ob.data
         bm = bmesh.new()
         bm.from_mesh(me)
         uv_layer = bm.loops.layers.uv.active or bm.loops.layers.uv.new("UVMap")
-        xs = [v.co.x for v in bm.verts]
-        zs = [v.co.z for v in bm.verts]
-        min_x, min_z = min(xs), min(zs)
+        us, vs = [], []
         for f in bm.faces:
             if f.normal.y >= 0.25:
                 for loop in f.loops:
                     co = loop.vert.co
-                    u = u0 + (co.x - min_x) * scale_u
-                    v = v0 + (co.z - min_z) * scale_v
+                    u = u0 + (co.x - min_x) * scale
+                    v = v0 + (co.z - min_z) * scale
                     loop[uv_layer].uv = (u, v)
+                    us.append(u)
+                    vs.append(v)
             else:
-                # 侧面统一停放在安全小块区域
+                # 侧面统一停放在安全角落，完全远离两块主岛
                 for loop in f.loops:
                     loop[uv_layer].uv = park_uv
         bm.to_mesh(me)
         bm.free()
         me.update()
+        return min(us), max(us), min(vs), max(vs)
 
-    _project(spk_obj, 0.04, 0.10, (0.015, 0.015))
-    _project(pin_obj, 0.72, 0.35, (0.015, 0.015))
+    a_spk = _project(spk_obj, s_min_x, s_min_z, spk_u0, spk_v0)
+    a_pin = _project(pin_obj, p_min_x, p_min_z, pin_u0, pin_v0)
+
+    for lbl, (u0, u1, v0, v1) in (("BackSpeakerMesh", a_spk), ("BackPinMesh", a_pin)):
+        assert 0.01 <= u0 and u1 <= 0.97 and 0.01 <= v0 and v1 <= 0.97, (
+            f"{lbl} AcousticMesh UV out of safe [0.01..0.97] bounds: {(u0, u1, v0, v1)}"
+        )
+    disjoint_u = (a_spk[1] + 0.03 <= a_pin[0]) or (a_pin[1] + 0.03 <= a_spk[0])
+    disjoint_v = (a_spk[3] + 0.03 <= a_pin[2]) or (a_pin[3] + 0.03 <= a_spk[2])
+    assert disjoint_u or disjoint_v, f"AcousticMesh UV islands overlap: spk={a_spk}, pin={a_pin}"
 
 
 def _bake_acoustic_mesh_maps(
@@ -843,7 +889,7 @@ def _bake_acoustic_mesh_maps(
         bpy.ops.object.bake(
             type=bake_type,
             pass_filter=pass_filter if pass_filter else set(),
-            margin=4,
+            margin=6,
             use_clear=False,
         )
 
@@ -853,7 +899,7 @@ def _bake_acoustic_mesh_maps(
         bpy.ops.object.bake(
             type=bake_type,
             pass_filter=pass_filter if pass_filter else set(),
-            margin=4,
+            margin=6,
             use_clear=False,
         )
 
@@ -887,7 +933,7 @@ def _is_ao_target_object(obj: bpy.types.Object) -> bool:
 
 
 def _setup_ao_uv_atlas(target_objs: list[bpy.types.Object]) -> None:
-    """为目标不透明结构件创建第二套 UVMap_AO 并共同打包非重叠图集。"""
+    """为目标不透明结构件创建第二套 UVMap_AO，压缩不可见内侧面并用较小间距紧凑打包图集。"""
     for ob in target_objs:
         uvs = ob.data.uv_layers
         if len(uvs) == 0:
@@ -904,8 +950,49 @@ def _setup_ao_uv_atlas(target_objs: list[bpy.types.Object]) -> None:
 
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.008)
-    bpy.ops.uv.pack_islands(margin=0.008)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.005)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    # 缩小朝向机身内部且被 InnerChassis 遮挡的不可见内表面，把像素预算让位给外部壳面与缝隙
+    for ob in target_objs:
+        name = ob.name
+        is_front_shell = name.endswith("_FrontShell")
+        is_back_cover = name.endswith("_BackCover")
+        is_bot_plate = name.endswith("_BottomPortPlate")
+        is_key_base = name.endswith("_Base")
+        if not (is_front_shell or is_back_cover or is_bot_plate or is_key_base):
+            continue
+
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        uv_layer = bm.loops.layers.uv.get("UVMap_AO")
+        if uv_layer is not None:
+            for f in bm.faces:
+                c = f.calc_center_median()
+                is_internal = (
+                    (is_front_shell and f.normal.y > 0.7 and c.y > -4.8 * MM)
+                    or (is_back_cover and f.normal.y < -0.7 and c.y < 4.5 * MM)
+                    or (is_bot_plate and f.normal.z > 0.7 and c.z > 2.0 * MM)
+                    or (is_key_base and f.normal.y > 0.7)
+                )
+                if is_internal and len(f.loops) > 0:
+                    cu = sum(l[uv_layer].uv.x for l in f.loops) / len(f.loops)
+                    cv = sum(l[uv_layer].uv.y for l in f.loops) / len(f.loops)
+                    for l in f.loops:
+                        uv = l[uv_layer].uv
+                        l[uv_layer].uv = (cu + (uv.x - cu) * 0.15, cv + (uv.y - cv) * 0.15)
+        bm.to_mesh(ob.data)
+        bm.free()
+        ob.data.update()
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in target_objs:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = target_objs[0]
+
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(margin=0.005)
     bpy.ops.object.mode_set(mode="OBJECT")
 
     # 恢复主 UV 层为当前激活状态
@@ -949,13 +1036,24 @@ def _bake_crevice_ao_atlas(
     ant.nodes.clear()
     out = ant.nodes.new("ShaderNodeOutputMaterial")
     emit = ant.nodes.new("ShaderNodeEmission")
-    ao_node = ant.nodes.new("ShaderNodeAmbientOcclusion")
-    ao_node.samples = 16
-    ao_node.inside = False
-    ao_node.only_local = False
-    ao_node.inputs["Distance"].default_value = 0.008  # 8 mm 缝隙遮蔽半径
+    ao_micro = ant.nodes.new("ShaderNodeAmbientOcclusion")
+    ao_micro.samples = 16
+    ao_micro.inside = False
+    ao_micro.only_local = False
+    ao_micro.inputs["Distance"].default_value = 0.0015  # 1.5 mm 按键/接缝微遮蔽
 
-    ant.links.new(ao_node.outputs["AO"], emit.inputs["Color"])
+    ao_macro = ant.nodes.new("ShaderNodeAmbientOcclusion")
+    ao_macro.samples = 16
+    ao_macro.inside = False
+    ao_macro.only_local = False
+    ao_macro.inputs["Distance"].default_value = 0.006   # 6.0 mm 镜头/接口/大凹槽遮蔽
+
+    ao_min = ant.nodes.new("ShaderNodeMath")
+    ao_min.operation = "MINIMUM"
+    ant.links.new(ao_micro.outputs["AO"], ao_min.inputs[0])
+    ant.links.new(ao_macro.outputs["AO"], ao_min.inputs[1])
+
+    ant.links.new(ao_min.outputs["Value"], emit.inputs["Color"])
     ant.links.new(emit.outputs["Emission"], out.inputs["Surface"])
 
     uv_node = ant.nodes.new("ShaderNodeUVMap")
@@ -979,7 +1077,7 @@ def _bake_crevice_ao_atlas(
     for ob in target_objs:
         ob.select_set(True)
     bpy.context.view_layer.objects.active = target_objs[0]
-    bpy.ops.object.bake(type="EMIT", margin=6, use_clear=False)
+    bpy.ops.object.bake(type="EMIT", margin=8, use_clear=False)
 
     # 恢复原材质、活动 UV 和可见性
     for ob in target_objs:

@@ -335,6 +335,7 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
     glb_images = gltf.get("images", [])
     assert len(glb_images) == len(manifest["textures"]), "Manifest texture count mismatch"
     image_raw_by_name = {}
+    image_size_by_name = {}
     for idx, (img_info, m_tex) in enumerate(zip(glb_images, manifest["textures"])):
         bv = gltf["bufferViews"][img_info["bufferView"]]
         start = bv.get("byteOffset", 0)
@@ -344,13 +345,22 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
         assert [w, h] == m_tex["size"], f"Image[{idx}] size {[w, h]} != manifest {m_tex['size']}"
         if "name" in img_info:
             image_raw_by_name[img_info["name"]] = raw
+            image_size_by_name[img_info["name"]] = [w, h]
 
-    # 防回归校验：AcousticMesh 必须具备冲孔网对比度与凹凸法线梯度
+    # 防回归校验：CreviceAO / AcousticMesh 贴图清晰度规格与冲孔对比度/法线梯度
     for variant in ("White", "Black"):
+        ao_name = f"T_Web_{variant}_CreviceAO"
+        assert ao_name in image_size_by_name, f"Missing {ao_name}"
+        ao_w, ao_h = image_size_by_name[ao_name]
+        assert ao_w >= 1024 and ao_h >= 1024, f"{ao_name} resolution too low: {[ao_w, ao_h]}"
+
         base_name = f"T_Web_{variant}_AcousticMesh_BaseColor"
         norm_name = f"T_Web_{variant}_AcousticMesh_Normal"
         assert base_name in image_raw_by_name, f"Missing {base_name}"
         assert norm_name in image_raw_by_name, f"Missing {norm_name}"
+        assert image_size_by_name[base_name][0] >= 512 and image_size_by_name[norm_name][0] >= 512, (
+            f"{variant} AcousticMesh resolution too low: {image_size_by_name[base_name]}"
+        )
 
         _, _, bpp_b, px_b = decode_png_rgb(image_raw_by_name[base_name])
         lums = [px_b[i] for i in range(0, len(px_b), bpp_b)]
