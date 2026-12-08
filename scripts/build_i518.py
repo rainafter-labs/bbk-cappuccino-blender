@@ -54,8 +54,8 @@ EAR_W, EAR_H = 7.40 * MM, 1.05 * MM
 
 SCR_CX, SCR_CZ = 0.0 * MM, 77.30 * MM
 SCR_WIN_W, SCR_WIN_H = 38.00 * MM, 50.00 * MM
-SCR_LCD_W, SCR_LCD_H = 37.98 * MM, 49.98 * MM  # 3:4 QVGA active display filling window
-Y_LCD_FRONT = -6.04 * MM  # 0.30 mm behind FrontShell (-6.34 mm), 0.76 mm beneath FrontGlass (-6.80 mm)
+SCR_LCD_W, SCR_LCD_H = 36.90 * MM, 49.20 * MM  # Exact 3:4 QVGA active opening inside black inner bezel
+Y_LCD_FRONT = -5.64 * MM  # 0.70 mm behind FrontShell (-6.34 mm), 1.16 mm beneath FrontGlass (-6.80 mm)
 
 DPAD_CX, DPAD_CZ = 0.0 * MM, 36.95 * MM
 DPAD_WELL_D_W = 16.06 * MM
@@ -1311,7 +1311,6 @@ def create_colorway_materials(variant: str) -> dict:
             "body": _make_pbr_mat(p + "Body", body_col, roughness=0.12, coat=0.95, coat_rough=0.035, noise_rough=0.02),
             "body_recess": _make_pbr_mat(p + "BodyRecess", recess_col, roughness=0.45, coat=0.15, coat_rough=0.18),
             "keycap": _make_pbr_mat(p + "Keycap", key_col, roughness=0.16, coat=0.35, coat_rough=0.06),
-            "trim_rim": _make_pbr_mat(p + "TrimRim", (0.76, 0.63, 0.54), metallic=0.96, roughness=0.13, noise_rough=0.01),
             "mid_band": _make_pbr_mat(p + "MidBand", (0.64, 0.34, 0.19), metallic=0.96, roughness=0.11, noise_rough=0.01),
             "accent": _make_pbr_mat(p + "Accent", (0.68, 0.38, 0.22), metallic=0.88, roughness=0.18),
             "cam_bezel": _make_pbr_mat(p + "CamBezel", (0.54, 0.30, 0.17), metallic=0.82, roughness=0.19),
@@ -1332,7 +1331,6 @@ def create_colorway_materials(variant: str) -> dict:
             "body": _make_pbr_mat(p + "Body", body_col, roughness=0.12, coat=1.0, coat_rough=0.035, noise_rough=0.02),
             "body_recess": _make_pbr_mat(p + "BodyRecess", recess_col, roughness=0.30, coat=0.3),
             "keycap": _make_pbr_mat(p + "Keycap", key_col, roughness=0.15, coat=0.35, coat_rough=0.06),
-            "trim_rim": _make_pbr_mat(p + "TrimRim", (0.48, 0.23, 0.08), metallic=0.88, roughness=0.22, noise_rough=0.02),
             "mid_band": _make_pbr_mat(p + "MidBand", orange_col, metallic=0.0, roughness=0.20, coat=0.22, coat_rough=0.08),
             "accent": _make_pbr_mat(p + "Accent", orange_col, metallic=0.0, roughness=0.17, coat=0.35, coat_rough=0.06),
             "cam_bezel": _make_pbr_mat(p + "CamBezel", (0.14, 0.14, 0.15), metallic=0.85, roughness=0.22),
@@ -1348,6 +1346,7 @@ def create_colorway_materials(variant: str) -> dict:
     dark_gloss_col = (0.025, 0.016, 0.012) if not is_black else (0.012, 0.012, 0.014)
     mats.update({
         "front_glass": _make_optical_acrylic_mat(p + "FrontGlass", ior=1.49, roughness=0.015),
+        "screen_bezel": _make_pbr_mat(p + "ScreenBezel", (0.010, 0.010, 0.012), metallic=0.0, roughness=0.80),
         "crystal_cap": _make_crystal_keycap_mat(p + "CrystalKeycap", is_black),
         "lens_glass": _make_lens_glass_mat(p + "LensGlass"),
         "acoustic_mesh": _make_perforated_mesh_mat(p + "AcousticMesh", is_black),
@@ -1382,11 +1381,13 @@ def build_phone(variant: str, offset_x: float):
     body_cz = Z_SHELL_BOT + body_h * 0.5
     dpad_well_d = DPAD_WELL_D_B if is_black else DPAD_WELL_D_W
 
-    # 1. FrontTrimRim (47.0 x 112.86 outer starting Z=0.14, 45.65 x 111.51 inner -> crisp 0.675mm chrome-copper rim)
+    # 1. FrontTrimRim (47.0 x 112.86 outer starting Z=0.14, 45.65 x 111.51 inner -> 0.675mm clear optical acrylic bevel rim)
     rim_outer = rounded_rect_2d(0.0, body_cz, W, body_h, R_CORNER, 12)
     rim_inner = rounded_rect_2d(0.0, body_cz, 45.65 * MM, body_h - 1.35 * MM, 2.75 * MM, 12)
     bm_rim = make_ring_y_bm(rim_outer, rim_inner, Y_FRONT, Y_RIM_BACK, bevel_front=0.18 * MM, segs=2)
-    objs.append(create_mesh_obj(f"{prefix}_FrontTrimRim", bm_rim, col, mat=mats["trim_rim"], sharp_deg=35.0))
+    ob_rim = create_mesh_obj(f"{prefix}_FrontTrimRim", bm_rim, col, mat=mats["front_glass"], sharp_deg=35.0)
+    ob_rim.visible_shadow = False
+    objs.append(ob_rim)
 
     # 2. FrontGlass (continuous clear acrylic over LCD & upper faceplate; tight 0.05 mm inside rim)
     gl_pts = rounded_rect_2d(0.0, body_cz, 45.55 * MM, body_h - 1.45 * MM, 2.70 * MM, 12)
@@ -1410,7 +1411,7 @@ def build_phone(variant: str, offset_x: float):
     bm_sh = make_prism_y_bm(rounded_rect_2d(0.0, body_cz, W, body_h, R_CORNER, 12), Y_SHELL_FRONT, Y_SHELL_BACK, bevel_front=0.10 * MM, bevel_back=0.10 * MM, segs=2)
     ob_sh = create_mesh_obj(f"{prefix}_FrontShell", bm_sh, col, mat=mats["front_face"], sharp_deg=35.0, weighted_normal=False)
     shell_cuts = [
-        ("DIFFERENCE", create_mesh_obj("_tmp_s_scr", make_prism_y_bm(rounded_rect_2d(SCR_CX, SCR_CZ, SCR_WIN_W, SCR_WIN_H, 0.25 * MM, 4), Y_SHELL_FRONT - 0.5 * MM, -5.55 * MM), col, weighted_normal=False)),
+        ("DIFFERENCE", create_mesh_obj("_tmp_s_scr", make_prism_y_bm(rounded_rect_2d(SCR_CX, SCR_CZ, SCR_WIN_W, SCR_WIN_H, 0.25 * MM, 4), Y_SHELL_FRONT - 0.5 * MM, -5.15 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_s_ear", make_prism_y_bm(pill_2d(EAR_CX, EAR_CZ, EAR_W + 0.64 * MM, EAR_H + 0.64 * MM, 0.0, 10), Y_SHELL_FRONT - 0.5 * MM, -5.20 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_s_dpad", make_prism_y_bm(circle_2d(DPAD_CX, DPAD_CZ, dpad_well_d * 0.5, 56), Y_SHELL_FRONT - 0.5 * MM, -5.55 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_s_softL", make_prism_y_bm(soft_l_well, Y_SHELL_FRONT - 0.5 * MM, -5.55 * MM), col, weighted_normal=False)),
@@ -1422,9 +1423,17 @@ def build_phone(variant: str, offset_x: float):
     project_planar_uv(ob_sh, "-Y", -HALF_W, HALF_W, 0.0, H, flip_x=False)
     objs.append(ob_sh)
 
-    # 4. Non-Laminated Subtle-Recessed Screen (no gray inner bezel) + Earpiece Halo & Mesh
-    # 4a. Recessed 2.4" QVGA Active Display filling window at Y = [-6.04 .. -5.60] (0.30 mm behind FrontShell, 0.76 mm beneath FrontGlass)
-    bm_scr = make_prism_y_bm(rounded_rect_2d(SCR_CX, SCR_CZ, SCR_LCD_W, SCR_LCD_H, 0.12 * MM, 3), Y_LCD_FRONT, -5.60 * MM)
+    # 4. Non-Laminated Recessed Screen + Matte Black Inner Bezel Cavity + Earpiece Halo & Mesh
+    # 4a. Matte black optical cavity wall between FrontGlass back (-6.38mm) and recessed LCD (-5.18mm)
+    bezel_outer = rounded_rect_2d(SCR_CX, SCR_CZ, SCR_WIN_W - 0.02 * MM, SCR_WIN_H - 0.02 * MM, 0.22 * MM, 4)
+    bezel_inner = rounded_rect_2d(SCR_CX, SCR_CZ, SCR_LCD_W, SCR_LCD_H, 0.08 * MM, 4)
+    bm_bezel = make_ring_y_bm(bezel_outer, bezel_inner, -6.36 * MM, -5.18 * MM)
+    ob_bezel = create_mesh_obj(f"{prefix}_ScreenInnerBezel", bm_bezel, col, mat=mats["screen_bezel"], sharp_deg=35.0)
+    ob_bezel.visible_shadow = False
+    objs.append(ob_bezel)
+
+    # 4b. Recessed 2.4" QVGA Active Display at Y = [-5.64 .. -5.20] (0.70 mm behind FrontShell, 1.16 mm beneath FrontGlass)
+    bm_scr = make_prism_y_bm(rounded_rect_2d(SCR_CX, SCR_CZ, SCR_LCD_W + 0.16 * MM, SCR_LCD_H + 0.16 * MM, 0.05 * MM, 3), Y_LCD_FRONT, -5.20 * MM)
     ob_scr = create_mesh_obj(f"{prefix}_ScreenLCD", bm_scr, col, mat=mats["screen"], sharp_deg=35.0)
     project_planar_uv(ob_scr, "-Y", SCR_CX - SCR_LCD_W * 0.5, SCR_CX + SCR_LCD_W * 0.5, SCR_CZ - SCR_LCD_H * 0.5, SCR_CZ + SCR_LCD_H * 0.5, flip_x=False)
     objs.append(ob_scr)
