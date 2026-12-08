@@ -52,9 +52,11 @@ BLEND_FILE = REPO_ROOT / "i518.blend"
 # 排除在整机缝隙 AO 烘焙之外的部件关键字或后缀（透明覆盖件、发光屏幕、传感器、内腔遮罩）
 AO_EXCLUDED_SUFFIXES = (
     "_FrontGlass",
+    "_FrontTrimRim",
     "_CrystalCap",
     "_CamLensGlass",
     "_ScreenLCD",
+    "_ScreenInnerBezel",
     "_InnerChassis",
     "_CamSensor",
     "Cavity",
@@ -66,6 +68,7 @@ NO_AO_MATERIAL_SUFFIXES = (
     "_CrystalKeycap",
     "_LensGlass",
     "_Screen",
+    "_ScreenBezel",
     "_DarkMatte",
     "_Sensor",
     "_CavityBlack",
@@ -1018,7 +1021,7 @@ def _bake_crevice_ao_atlas(
     hidden_transparent = []
     for ob in cur_col.objects:
         if ob.type == "MESH" and any(
-            ob.name.endswith(s) for s in ("_FrontGlass", "_CrystalCap", "_CamLensGlass")
+            ob.name.endswith(s) for s in ("_FrontGlass", "_FrontTrimRim", "_CrystalCap", "_CamLensGlass")
         ):
             hidden_transparent.append((ob, ob.hide_viewport, ob.hide_render))
             ob.hide_viewport = True

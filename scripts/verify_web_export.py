@@ -24,7 +24,7 @@ EXPECTED_EXTENSIONS = {
     "KHR_materials_emissive_strength",
     "KHR_materials_unlit",
 }
-EXPECTED_VARIANT_TRIS = 55996
+EXPECTED_VARIANT_TRIS = 56156
 EXPECTED_KEY_BASE_TRIS = 752
 EXPECTED_KEY_CAP_TRIS = 3296
 
@@ -323,11 +323,27 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
         assert "baseColorTexture" in ac_mat.get("pbrMetallicRoughness", {})
         assert "normalTexture" in ac_mat
 
-        for slot in ("BackGraphic", "FrontLogo", "Body", "MidBand", "TrimRim", "Keypad"):
+        for slot in ("BackGraphic", "FrontLogo", "Body", "MidBand", "Keypad"):
             m = materials[mat_names[f"M_i518_{variant}_{slot}"]]
             occ = m.get("occlusionTexture")
             assert occ is not None, f"Missing occlusionTexture on M_i518_{variant}_{slot}"
             assert occ.get("texCoord", 0) == 1, f"AO texCoord on M_i518_{variant}_{slot} != 1"
+
+        rim_node = nodes[node_idx_by_name[f"i518_{variant}_FrontTrimRim"]]
+        rim_mat_idx = gltf["meshes"][rim_node["mesh"]]["primitives"][0]["material"]
+        assert materials[rim_mat_idx]["name"] == f"M_i518_{variant}_FrontGlass", (
+            f"{variant} FrontTrimRim must share M_i518_{variant}_FrontGlass acrylic material"
+        )
+
+        bezel_node = nodes[node_idx_by_name[f"i518_{variant}_ScreenInnerBezel"]]
+        bezel_mat_idx = gltf["meshes"][bezel_node["mesh"]]["primitives"][0]["material"]
+        bezel_mat = materials[bezel_mat_idx]
+        assert bezel_mat["name"] == f"M_i518_{variant}_ScreenBezel", (
+            f"{variant} ScreenInnerBezel material mismatch: {bezel_mat['name']}"
+        )
+        bezel_pbr = bezel_mat.get("pbrMetallicRoughness", {})
+        assert bezel_pbr.get("metallicFactor", 0.0) <= 1e-4, f"{variant} ScreenBezel must be non-metallic"
+        assert bezel_pbr.get("roughnessFactor", 0.0) >= 0.70, f"{variant} ScreenBezel should be matte"
 
         back_prim = gltf["meshes"][nodes[node_idx_by_name[f"i518_{variant}_BackCover"]]["mesh"]]["primitives"][0]
         assert "TEXCOORD_0" in back_prim["attributes"] and "TEXCOORD_1" in back_prim["attributes"]

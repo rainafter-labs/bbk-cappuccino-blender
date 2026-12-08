@@ -45,8 +45,29 @@ def _aim_camera(cam_obj, loc: tuple, target: tuple, lens: float = 85.0, up_hint:
     cam_obj.rotation_euler = rot_mat.to_euler()
 
 
+def _configure_render_device(scene) -> None:
+    """根据运行环境选择可用的 Cycles 计算设备（无兼容 GPU 或设了 CUDA_VISIBLE_DEVICES="" 时自动切回 CPU）。"""
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    if os.environ.get("CUDA_VISIBLE_DEVICES", None) == "":
+        scene.cycles.device = "CPU"
+        return
+    for dev_type in ("OPTIX", "CUDA", "NONE"):
+        try:
+            prefs.compute_device_type = dev_type
+            prefs.get_devices()
+            if any(d.type != "CPU" for d in prefs.devices):
+                for d in prefs.devices:
+                    d.use = True
+                scene.cycles.device = "GPU"
+                return
+        except Exception:
+            continue
+    scene.cycles.device = "CPU"
+
+
 def render_validation_views(samples: int = 64):
     scene = bpy.context.scene
+    _configure_render_device(scene)
     orig_cam = scene.camera
     orig_rx = scene.render.resolution_x
     orig_ry = scene.render.resolution_y
@@ -330,6 +351,7 @@ def sync_docs_assets():
 
 
 if __name__ == "__main__":
-    render_validation_views(samples=64)
+    samples = int(os.environ.get("BBK_VALIDATION_SAMPLES", "64"))
+    render_validation_views(samples=samples)
     compose_all_sheets()
     sync_docs_assets()
