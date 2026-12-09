@@ -1311,6 +1311,7 @@ def create_colorway_materials(variant: str) -> dict:
             "body": _make_pbr_mat(p + "Body", body_col, roughness=0.12, coat=0.95, coat_rough=0.035, noise_rough=0.02),
             "body_recess": _make_pbr_mat(p + "BodyRecess", recess_col, roughness=0.45, coat=0.15, coat_rough=0.18),
             "keycap": _make_pbr_mat(p + "Keycap", key_col, roughness=0.16, coat=0.35, coat_rough=0.06),
+            "trim_rim": _make_pbr_mat(p + "TrimRim", (0.76, 0.63, 0.54), metallic=0.96, roughness=0.13, noise_rough=0.01),
             "mid_band": _make_pbr_mat(p + "MidBand", (0.64, 0.34, 0.19), metallic=0.96, roughness=0.11, noise_rough=0.01),
             "accent": _make_pbr_mat(p + "Accent", (0.68, 0.38, 0.22), metallic=0.88, roughness=0.18),
             "cam_bezel": _make_pbr_mat(p + "CamBezel", (0.54, 0.30, 0.17), metallic=0.82, roughness=0.19),
@@ -1331,6 +1332,7 @@ def create_colorway_materials(variant: str) -> dict:
             "body": _make_pbr_mat(p + "Body", body_col, roughness=0.12, coat=1.0, coat_rough=0.035, noise_rough=0.02),
             "body_recess": _make_pbr_mat(p + "BodyRecess", recess_col, roughness=0.30, coat=0.3),
             "keycap": _make_pbr_mat(p + "Keycap", key_col, roughness=0.15, coat=0.35, coat_rough=0.06),
+            "trim_rim": _make_pbr_mat(p + "TrimRim", (0.48, 0.23, 0.08), metallic=0.88, roughness=0.22, noise_rough=0.02),
             "mid_band": _make_pbr_mat(p + "MidBand", orange_col, metallic=0.0, roughness=0.20, coat=0.22, coat_rough=0.08),
             "accent": _make_pbr_mat(p + "Accent", orange_col, metallic=0.0, roughness=0.17, coat=0.35, coat_rough=0.06),
             "cam_bezel": _make_pbr_mat(p + "CamBezel", (0.14, 0.14, 0.15), metallic=0.85, roughness=0.22),
@@ -1381,13 +1383,11 @@ def build_phone(variant: str, offset_x: float):
     body_cz = Z_SHELL_BOT + body_h * 0.5
     dpad_well_d = DPAD_WELL_D_B if is_black else DPAD_WELL_D_W
 
-    # 1. FrontTrimRim (47.0 x 112.86 outer starting Z=0.14, 45.65 x 111.51 inner -> 0.675mm clear optical acrylic bevel rim)
+    # 1. FrontTrimRim (47.0 x 112.86 outer starting Z=0.14, 45.65 x 111.51 inner -> crisp 0.675mm chrome-copper rim)
     rim_outer = rounded_rect_2d(0.0, body_cz, W, body_h, R_CORNER, 12)
     rim_inner = rounded_rect_2d(0.0, body_cz, 45.65 * MM, body_h - 1.35 * MM, 2.75 * MM, 12)
     bm_rim = make_ring_y_bm(rim_outer, rim_inner, Y_FRONT, Y_RIM_BACK, bevel_front=0.18 * MM, segs=2)
-    ob_rim = create_mesh_obj(f"{prefix}_FrontTrimRim", bm_rim, col, mat=mats["front_glass"], sharp_deg=35.0)
-    ob_rim.visible_shadow = False
-    objs.append(ob_rim)
+    objs.append(create_mesh_obj(f"{prefix}_FrontTrimRim", bm_rim, col, mat=mats["trim_rim"], sharp_deg=35.0))
 
     # 2. FrontGlass (continuous clear acrylic over LCD & upper faceplate; tight 0.05 mm inside rim)
     gl_pts = rounded_rect_2d(0.0, body_cz, 45.55 * MM, body_h - 1.45 * MM, 2.70 * MM, 12)
