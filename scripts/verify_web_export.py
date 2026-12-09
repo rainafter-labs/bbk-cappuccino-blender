@@ -323,7 +323,7 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
         assert "baseColorTexture" in ac_mat.get("pbrMetallicRoughness", {})
         assert "normalTexture" in ac_mat
 
-        for slot in ("BackGraphic", "FrontLogo", "Body", "MidBand", "Keypad"):
+        for slot in ("BackGraphic", "FrontLogo", "Body", "MidBand", "TrimRim", "Keypad"):
             m = materials[mat_names[f"M_i518_{variant}_{slot}"]]
             occ = m.get("occlusionTexture")
             assert occ is not None, f"Missing occlusionTexture on M_i518_{variant}_{slot}"
@@ -331,8 +331,8 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
 
         rim_node = nodes[node_idx_by_name[f"i518_{variant}_FrontTrimRim"]]
         rim_mat_idx = gltf["meshes"][rim_node["mesh"]]["primitives"][0]["material"]
-        assert materials[rim_mat_idx]["name"] == f"M_i518_{variant}_FrontGlass", (
-            f"{variant} FrontTrimRim must share M_i518_{variant}_FrontGlass acrylic material"
+        assert materials[rim_mat_idx]["name"] == f"M_i518_{variant}_TrimRim", (
+            f"{variant} FrontTrimRim must use metallic M_i518_{variant}_TrimRim material"
         )
 
         bezel_node = nodes[node_idx_by_name[f"i518_{variant}_ScreenInnerBezel"]]
