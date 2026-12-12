@@ -13,7 +13,7 @@
 
 模型按实机尺寸制作，机身 `47 × 113 × 13.6 mm`，屏幕显示区 `38 × 50 mm`。机身、按键、底部接口与背面细节均依据实机照片测量；`scripts/` 中的脚本负责生成纹理、重建模型并输出渲染图。
 
-> 本仓库仅维护手机外观资产，包括模型、材质、纹理与预览渲染图。固件、设备模拟与交互前端不在本仓库范围内，详见[与 bbk-cappuccino-emulator 的关系](#与-bbk-cappuccino-emulator-的关系)。
+> 本仓库仅维护手机外观资产，包括模型、材质、纹理与预览渲染图。固件、设备模拟、桌面渲染壳与多仓库发版编排不在本仓库范围内，详见[在 bbk-cappuccino 系列中的定位与四仓库协作](#在-bbk-cappuccino-系列中的定位与四仓库协作)。
 
 ## 效果预览
 
@@ -196,13 +196,18 @@ python3 scripts/verify_web_export.py --dir dist/web --zip dist/bbk-i518-web-1.0.
 
 完整验证图位于本地 `validation/`（已忽略，不随仓库提交），文件名前缀为 `white_`、`black_`、`compare_` 或 `hero_`；仓库仅在 `docs/assets/` 保留 README 展示所需的 8 张预览渲染图。
 
-## 与 bbk-cappuccino-emulator 的关系
+## 在 bbk-cappuccino 系列中的定位与四仓库协作
 
-- [bbk-cappuccino-emulator](https://github.com/rainafter-labs/bbk-cappuccino-emulator) 负责 i518B 的固件、设备与系统模拟，输出屏幕画面、设备状态与按键输入。
-- 本仓库负责手机外观，包括模型、材质、纹理与渲染图。
-- 前端将模拟器画面映射到模型的屏幕材质，可加载 `i518.blend`，或按需引用 `textures/`。
+本仓库负责 **bbk-cappuccino** 四仓库体系中的**手机外观资产与 Web 资产包导出管线**，各仓库物理与许可证解耦，通过版本化制品和公开节点契约协同：
 
-前端应将模型视为只读资源。零件、材质或纹理路径变更时，需同步调整前端的加载与映射逻辑；结构性修改应回到 `scripts/`，不应在前端或 `.blend` 中临时处理。
+| 仓库 | 角色 | 与本仓库的协作方式 | 许可证 |
+| --- | --- | --- | --- |
+| **bbk-cappuccino-blender**（本仓库） | 1:1 实测外观资产与导出管线 | 生成 `i518.blend` 与 13 张纹理，并通过 `export_web.py` / `verify_web_export.py` 导出未压缩 `bbk-i518-web-<ver>.zip`（含 `i518.glb`、`manifestVersion: 1`、16 组按键、屏幕占位与 5 个锚点） | 脚本 `GPL-2.0-or-later`；模型纹理 `CC-BY-SA-4.0 OR GPL-2.0-or-later`；字体 `OFL-1.1` |
+| [bbk-cappuccino-desktop](https://github.com/rainafter-labs/bbk-cappuccino-desktop) | 3D 桌面壳与资产消费端 | 在 `upstreams.toml` 声明兼容范围，拉取（或通过 `upstreams.local.toml` 读取）本仓库 Web 资产包，执行 `gltf-transform`（meshopt）优化、校验关键节点留存，并在运行时替换屏幕材质与驱动按键/锚点 | `GPL-3.0-or-later` |
+| [bbk-cappuccino-emulator](https://github.com/rainafter-labs/bbk-cappuccino-emulator) | MT6235B 硬件与固件模拟引擎 | 通过 `mtk6235-sidecar` 输出 `240×320` 帧缓冲、背光/按键灯与音频指令，经由桌面端映射到本仓库导出的屏幕、水晶键帽与锚点 | `GPL-2.0-only` |
+| [bbk-cappuccino](https://github.com/rainafter-labs/bbk-cappuccino) | 多仓库工作区与产品发布中心 | 通过 `just bootstrap` / `just assets` 自动调用本仓库导出与校验脚本完成本地联调；本仓库发布带 `v*` 标签的 GitHub Release 后，通过 `upstream-release` dispatch 通知根仓库触发联合验证并锁定进 `release.lock.json` | `GPL-3.0-or-later` |
+
+下游消费端应将模型与 `manifest.json` 视为只读契约。零件、材质或公开节点调整应在 `scripts/` 中修改并保持 `manifestVersion` 语义兼容，不应在前端或直接手工修改 `.blend` 中临时打补丁。
 
 ## 开发
 

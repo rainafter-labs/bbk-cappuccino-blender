@@ -13,7 +13,7 @@ This repository provides the Blender model, materials, procedural textures, and 
 
 The model is built at real-world scale: the body is `47 × 113 × 13.6 mm`, and the display area is `38 × 50 mm`. The body, keys, bottom ports, and rear details are measured from retail-unit photos. The scripts in `scripts/` generate the textures, rebuild the model, and write the renders.
 
-> This repository maintains the phone's visual assets only: model, materials, textures, and preview renders. Firmware, device emulation, and the interactive frontend are outside its scope; see [Relationship to bbk-cappuccino-emulator](#relationship-to-bbk-cappuccino-emulator).
+> This repository maintains the phone's visual assets only: model, materials, textures, and preview renders. Firmware, device emulation, the desktop shell, and multi-repo release orchestration are outside its scope; see [Role in bbk-cappuccino & Four-Repo Collaboration](#role-in-bbk-cappuccino--four-repo-collaboration).
 
 ## Showcase
 
@@ -196,13 +196,18 @@ The exported bundle targets real-time 3D frontends (such as the `bbk-cappuccino`
 
 Full local validation outputs reside in `validation/` (gitignored, not distributed in this repository) using the `white_`, `black_`, `compare_`, or `hero_` prefix; only the 8 preview renders used in the README are committed under `docs/assets/`.
 
-## Relationship to bbk-cappuccino-emulator
+## Role in bbk-cappuccino & Four-Repo Collaboration
 
-- [bbk-cappuccino-emulator](https://github.com/rainafter-labs/bbk-cappuccino-emulator) handles i518B firmware, device, and system emulation. It produces display frames, device state, and key input.
-- This repository handles the phone's appearance: model, materials, textures, and renders.
-- The frontend maps emulator output onto the model's screen material, loading `i518.blend` or referencing `textures/` as needed.
+This repository owns the **physical appearance assets and Web bundle export pipeline** within the four-repository **bbk-cappuccino** architecture, decoupled in Git history and licensing and coordinated through versioned artifacts and the public node contract:
 
-The frontend should treat the model as a read-only resource. When part names, material names, or texture paths change, its loading and mapping logic must be updated accordingly. Structural changes belong in `scripts/`, not in temporary frontend patches or edits inside the `.blend`.
+| Repository | Role | Integration with This Repository | License |
+| --- | --- | --- | --- |
+| **bbk-cappuccino-blender** (this repo) | 1:1 measured 3D assets & export pipeline | Builds `i518.blend` and 13 textures, and exports uncompressed `bbk-i518-web-<ver>.zip` via `export_web.py` / `verify_web_export.py` (`i518.glb`, `manifestVersion: 1`, 16 key groups, screen placeholder, 5 anchors) | Scripts `GPL-2.0-or-later`; assets `CC-BY-SA-4.0 OR GPL-2.0-or-later`; fonts `OFL-1.1` |
+| [bbk-cappuccino-desktop](https://github.com/rainafter-labs/bbk-cappuccino-desktop) | 3D desktop shell & asset consumer | Declares compatible ranges in `upstreams.toml`, fetches (or links via `upstreams.local.toml`) this bundle, runs `gltf-transform` (meshopt) optimization and node checks, and drives the screen shader, keys, and anchors at runtime | `GPL-3.0-or-later` |
+| [bbk-cappuccino-emulator](https://github.com/rainafter-labs/bbk-cappuccino-emulator) | MT6235B hardware & firmware emulator | Emits `240×320` LCD frames, backlight/keypad LED state, and audio commands over `mtk6235-sidecar`, mapped by the desktop shell onto this model's screen, keycaps, and anchors | `GPL-2.0-only` |
+| [bbk-cappuccino](https://github.com/rainafter-labs/bbk-cappuccino) | Multi-repo workspace & product release hub | Invokes this repo's export and verification scripts during `just bootstrap` / `just assets`; receives `upstream-release` dispatches when this repo publishes a `v*` Web bundle release to run integration checks and lock digests in `release.lock.json` | `GPL-3.0-or-later` |
+
+Downstream consumers should treat the exported model and `manifest.json` as a read-only contract. Structural, material, or public node changes belong in `scripts/` with proper `manifestVersion` discipline rather than temporary frontend patches or manual `.blend` edits.
 
 ## Development
 
