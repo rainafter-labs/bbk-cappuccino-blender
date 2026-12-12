@@ -28,6 +28,11 @@ jobs:
           done
           test -s "$file"
           tar -xf "$file"
+          # Why: 官方 Blender 使用独立的 Python，宿主机的 Pillow 对导出脚本不可见。
+          python_bin=$(find blender-5.3.1-linux-x64/5.3/python/bin -name 'python3.*' -type f -executable -print -quit)
+          "$python_bin" -m ensurepip
+          "$python_bin" -m pip install --only-binary=:all: Pillow==12.2.0
+          blender-5.3.1-linux-x64/blender -b --python-exit-code 1 --python-expr 'from PIL import Image'
           echo "$RUNNER_TEMP/blender-5.3.1-linux-x64" >> "$GITHUB_PATH"
       - name: 生成模型与校验清单
         run: |
