@@ -1,0 +1,62 @@
+name: 导出并校验 Web 资产
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 安装 Blender
+        run: |
+          cd "$RUNNER_TEMP"
+          file=blender-5.3.1-linux-x64.tar.xz
+          curl -fL --retry 3 "https://download.blender.org/release/Blender5.3/$file" -o "$file"
+          echo "32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe  $file" | sha256sum -c -
+          tar -xf "$file"
+          echo "$RUNNER_TEMP/blender-5.3.1-linux-x64" >> "$GITHUB_PATH"
+      - name: 生成模型与校验清单
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then tag=$GITHUB_REF_NAME; fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          blender --background i518.blend --python-exit-code 1 --python scripts/export_web.py -- --out dist/web --version "${tag#v}"
+          python3 scripts/verify_web_export.py --dir dist/web --zip "dist/bbk-i518-web-${tag#v}.zip" --sums dist/SHA256SUMS --blend i518.blend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: |
+            dist/bbk-i518-web-*.zip
+            dist/SHA256SUMS
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: export
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes bbk-i518-web-*.zip SHA256SUMS
+
+      - name: 通知产品仓库验证新发行版
+        env:
+          GH_TOKEN: ${{ secrets.BBK_DISPATCH_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -n "$GH_TOKEN" ]]; then
+            gh api --method POST repos/rainafter-labs/bbk-cappuccino/dispatches -f event_type=upstream-release
+          else
+            echo "未配置通知令牌，由产品仓库的定时任务检查更新。"
+          fi
