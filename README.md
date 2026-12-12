@@ -222,6 +222,8 @@ python3 scripts/verify_web_export.py --dir dist/web --zip dist/bbk-i518-web-1.0.
 
 ## 许可证
 
+模型双重许可仅覆盖作者有权授权的原创部分。复刻的第三方图形标识及商标由各自权利人保留权利。字体文件适用 OFL，使用字体生成的按键和屏幕纹理按下表中的资产许可分发。
+
 Copyright (C) 2026 IceTeacher。本仓库按资产类型采用分层开源许可（完整文本见 [LICENSE](LICENSE) 与 `LICENSES/` 目录）：
 
 | 范围 | 许可证（SPDX） | 说明 |

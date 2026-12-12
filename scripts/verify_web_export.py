@@ -395,6 +395,9 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
     # 7. Bundle 目录合规与 zip / SHA256SUMS 校验
     for req in ("LICENSE", "ATTRIBUTION.md", "LICENSES/GPL-2.0-or-later.txt", "LICENSES/CC-BY-SA-4.0.txt", "LICENSES/OFL-1.1.txt"):
         assert (out_dir / req).is_file(), f"Missing bundle file: {req}"
+    attribution = (out_dir / "ATTRIBUTION.md").read_bytes()
+    assert b"CC-BY-SA-4.0 OR GPL-2.0-or-later" in attribution
+    assert b"third-party logos" in attribution and b"trademark rights" in attribution
     previews = list((out_dir / "previews").glob("*.png"))
     assert len(previews) == 8, f"Expected 8 preview PNGs, found {len(previews)}"
 
@@ -402,6 +405,7 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
         assert zip_path.is_file(), f"Missing zip archive: {zip_path}"
         with zipfile.ZipFile(zip_path, "r") as zf:
             names = set(zf.namelist())
+            assert zf.read("ATTRIBUTION.md") == attribution
             assert "i518.glb" in names and "manifest.json" in names and "ATTRIBUTION.md" in names
             assert "LICENSE" in names and len([n for n in names if n.startswith("previews/")]) == 8
 

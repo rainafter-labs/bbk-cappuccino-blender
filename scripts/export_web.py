@@ -1513,12 +1513,13 @@ def write_attribution_and_licenses(out_dir: Path, version: str, source_commit: s
    - Dual-licensed under **`CC-BY-SA-4.0 OR GPL-2.0-or-later`**
    - Full texts: `LICENSES/CC-BY-SA-4.0.txt`, `LICENSES/GPL-2.0-or-later.txt`
 
-2. **Bundled Third-Party Font Artwork (Baked into Keypad & Screen Textures)**
+2. **Fonts Used to Render the Textures**
    - **Liberation Sans** (v2.1.5): Copyright (c) 2010 Google Corporation / Copyright (c) 2012 Red Hat, Inc. — `OFL-1.1`
    - **Noto Sans SC Bold** (v2.002): Copyright (c) 2014-2020 Adobe — `OFL-1.1`
-   - Independent third-party font components remain governed by SIL Open Font License 1.1 (`LICENSES/OFL-1.1.txt`) and are not relicensed under the GPL.
+   - The OFL applies to the font software. The rendered artwork follows the asset licenses above.
 
-3. **Trademarks**
+3. **Third-party rights**
+   - The dual license covers the author's original contributions. It grants no trademark rights or rights to third-party logos reproduced on the device.
    - BBK, SRS, WOW HD, and related product marks belong to their respective owners. This package is an independent visual reconstruction of a discontinued feature phone and carries no affiliation or endorsement.
 """
     (out_dir / "ATTRIBUTION.md").write_text(attribution, encoding="utf-8")

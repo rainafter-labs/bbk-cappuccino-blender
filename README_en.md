@@ -222,6 +222,8 @@ Read `AGENTS.md` before modifying scripts or the model. Changes to Blender scrip
 
 ## License
 
+The dual license covers the author's original contributions. Third-party logos and trademarks remain subject to their owners' rights. The OFL applies to font files. Rendered keypad and screen textures follow the asset licenses below.
+
 Copyright (C) 2026 IceTeacher. This repository uses layered open-source licensing by asset type (full texts in [LICENSE](LICENSE) and `LICENSES/`):
 
 | Scope | License (SPDX) | Notes |
