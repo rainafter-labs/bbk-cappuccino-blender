@@ -19,8 +19,14 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           file=blender-5.3.1-linux-x64.tar.xz
-          curl -fL --retry 3 "https://download.blender.org/release/Blender5.3/$file" -o "$file"
-          echo "32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe  $file" | sha256sum -c -
+          for host in download.blender.org mirrors.ocf.berkeley.edu/blender mirror.clarkson.edu/blender ftp.halifax.rwth-aachen.de/blender; do
+            if curl -fsSL --connect-timeout 15 --max-time 300 "https://$host/release/Blender5.3/$file" -o "$file" &&
+              echo "32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe  $file" | sha256sum -c -; then
+              break
+            fi
+            rm -f "$file"
+          done
+          test -s "$file"
           tar -xf "$file"
           echo "$RUNNER_TEMP/blender-5.3.1-linux-x64" >> "$GITHUB_PATH"
       - name: 生成模型与校验清单
