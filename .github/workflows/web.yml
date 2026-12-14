@@ -13,28 +13,37 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Cache Blender 5.3.1 toolchain
+        id: blender-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/blender-5.3.1-linux-x64
+          key: blender-5.3.1-linux-x64-pillow-12.2.0
       - name: Install Blender
         run: |
-          cd "$RUNNER_TEMP"
-          file=blender-5.3.1-linux-x64.tar.xz
-          for host in download.blender.org mirrors.ocf.berkeley.edu/blender mirror.clarkson.edu/blender ftp.halifax.rwth-aachen.de/blender; do
-            if curl -fsSL --connect-timeout 15 --max-time 300 "https://$host/release/Blender5.3/$file" -o "$file" &&
-              echo "32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe  $file" | sha256sum -c -; then
-              break
-            fi
+          if [ "${{ steps.blender-cache.outputs.cache-hit }}" != "true" ]; then
+            cd "$RUNNER_TEMP"
+            file=blender-5.3.1-linux-x64.tar.xz
+            for host in download.blender.org mirrors.ocf.berkeley.edu/blender mirror.clarkson.edu/blender ftp.halifax.rwth-aachen.de/blender; do
+              if curl -fsSL --connect-timeout 15 --max-time 300 "https://$host/release/Blender5.3/$file" -o "$file" &&
+                echo "32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe  $file" | sha256sum -c -; then
+                break
+              fi
+              rm -f "$file"
+            done
+            test -s "$file"
+            tar -xf "$file"
             rm -f "$file"
-          done
-          test -s "$file"
-          tar -xf "$file"
-          # Why: 官方 Blender 使用独立的 Python，宿主机的 Pillow 对导出脚本不可见。
-          python_bin=$(find blender-5.3.1-linux-x64/5.3/python/bin -name 'python3.*' -type f -executable -print -quit)
-          "$python_bin" -m ensurepip
-          "$python_bin" -m pip install --only-binary=:all: Pillow==12.2.0
-          blender-5.3.1-linux-x64/blender -b --python-exit-code 1 --python-expr 'from PIL import Image'
+            # Why: 官方 Blender 使用独立的 Python，宿主机的 Pillow 对导出脚本不可见。
+            python_bin=$(find blender-5.3.1-linux-x64/5.3/python/bin -name 'python3.*' -type f -executable -print -quit)
+            "$python_bin" -m ensurepip
+            "$python_bin" -m pip install --only-binary=:all: Pillow==12.2.0
+          fi
+          "$RUNNER_TEMP/blender-5.3.1-linux-x64/blender" -b --python-exit-code 1 --python-expr 'from PIL import Image'
           echo "$RUNNER_TEMP/blender-5.3.1-linux-x64" >> "$GITHUB_PATH"
       - name: Generate models and validation manifests
         run: |
@@ -44,7 +53,7 @@ jobs:
           blender --background i518.blend --python-exit-code 1 --python scripts/export_web.py -- --out dist/web --version "${tag#v}"
           python3 scripts/verify_web_export.py --dir dist/web --zip "dist/bbk-i518-web-${tag#v}.zip" --sums dist/SHA256SUMS --blend i518.blend
       - name: Upload web assets
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web
           path: |
@@ -59,7 +68,7 @@ jobs:
       contents: write
     steps:
       - name: Download web assets
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: web
       - name: Publish web assets
