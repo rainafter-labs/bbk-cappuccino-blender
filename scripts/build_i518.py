@@ -82,6 +82,8 @@ CAM_CRING_OD = 18.65 * MM
 CAM_CRING_ID = 17.55 * MM
 CAM_BEZEL_OD = 11.40 * MM
 CAM_BEZEL_ID = 10.56 * MM
+CAM_BEZEL_TOP_Y = 7.20 * MM    # 一体成型机身凸起顶峰（相对局部背盖曲面 ~6.70 mm 凸起约 0.50 mm）
+CAM_COVER_GLASS_Y = 7.11 * MM  # 外层保护玻璃顶面（略低于一体凸起顶唇 0.09 mm 防刮保护）
 
 PIN_CX, PIN_CZ = -7.50 * MM, 84.75 * MM
 PIN_D = 2.45 * MM
@@ -499,8 +501,13 @@ def build_back_c_ring_geom(r_out: float, r_in: float, thick: float, y_offset: fl
     return bm
 
 
-def make_back_shell_master_bm() -> bmesh.types.BMesh:
-    """Build smooth pebble back-shell master BMesh used identically by BackCover & BottomPortPlate."""
+def make_back_shell_master_bm(with_camera_boss: bool = False) -> bmesh.types.BMesh:
+    """Build smooth pebble back-shell master BMesh used by BackCover & BottomPortPlate.
+
+    When with_camera_boss=True, replaces a 20x14 grid window around (CAM_CX, CAM_CZ) with a
+    seamless 68-segment pure-quad polar topology forming the integral molded raised camera boss
+    and inner cylindrical camera aperture wall (zero parting seam, zero boolean faceting).
+    """
     bm = bmesh.new()
 
     nx_in = 56
@@ -514,14 +521,74 @@ def make_back_shell_master_bm() -> bmesh.types.BMesh:
     xs_in = [x_in_min + (x_in_max - x_in_min) * i / nx_in for i in range(nx_in + 1)]
     zs_in = [z_in_min + (z_in_max - z_in_min) * j / nz_in for j in range(nz_in + 1)]
 
+    # Polar camera boss window (strictly inside grid and clear of pinhole at x=-7.50mm)
+    cam_i0, cam_i1 = 20, 40
+    cam_j0, cam_j1 = 79, 93
+
     in_verts = {}
     for i, x in enumerate(xs_in):
         for j, z in enumerate(zs_in):
+            if with_camera_boss and (cam_i0 < i < cam_i1 and cam_j0 < j < cam_j1):
+                continue
             in_verts[(i, j)] = bm.verts.new((x, back_surface_y(x, z), z))
 
     for i in range(nx_in):
         for j in range(nz_in):
+            if with_camera_boss and (cam_i0 <= i < cam_i1 and cam_j0 <= j < cam_j1):
+                continue
             bm.faces.new([in_verts[(i, j)], in_verts[(i + 1, j)], in_verts[(i + 1, j + 1)], in_verts[(i, j + 1)]])
+
+    if with_camera_boss:
+        # Collect 68 perimeter vertices in cyclic order around [cam_i0..cam_i1] x [cam_j0..cam_j1]
+        perim = []
+        for i in range(cam_i0, cam_i1):
+            perim.append(in_verts[(i, cam_j0)])
+        for j in range(cam_j0, cam_j1):
+            perim.append(in_verts[(cam_i1, j)])
+        for i in range(cam_i1, cam_i0, -1):
+            perim.append(in_verts[(i, cam_j1)])
+        for j in range(cam_j1, cam_j0, -1):
+            perim.append(in_verts[(cam_i0, j)])
+
+        m_cam = len(perim)
+        angles = [math.atan2(v.co.z - CAM_CZ, v.co.x - CAM_CX) for v in perim]
+
+        # Integral molded camera boss cross-section: smooth concave base fillet -> rounded lip -> inner aperture wall
+        # Each tuple: (radius, conformal_dh_or_None, abs_y_or_None)
+        r_open = CAM_BEZEL_ID * 0.5  # 5.28 mm inner aperture wall
+        boss_rings_spec = [
+            (6.55 * MM, 0.000 * MM, None),
+            (6.30 * MM, 0.018 * MM, None),
+            (6.08 * MM, 0.072 * MM, None),
+            (5.90 * MM, 0.175 * MM, None),
+            (5.74 * MM, 0.315 * MM, None),
+            (5.60 * MM, 0.435 * MM, None),
+            (5.48 * MM, 0.495 * MM, None),
+            (5.38 * MM, 0.502 * MM, None),
+            (5.31 * MM, 0.470 * MM, None),
+            (r_open,    0.415 * MM, None),
+            (r_open,    None,       6.92 * MM),
+            (r_open,    None,       5.20 * MM),
+            (r_open,    None,       3.20 * MM),
+        ]
+
+        cam_loops = [perim]
+        for rad, dh, abs_y in boss_rings_spec:
+            loop = []
+            for a in angles:
+                px = CAM_CX + rad * math.cos(a)
+                pz = CAM_CZ + rad * math.sin(a)
+                py = abs_y if abs_y is not None else (back_surface_y(px, pz) + dh)
+                loop.append(bm.verts.new((px, py, pz)))
+            cam_loops.append(loop)
+
+        for r_idx in range(len(cam_loops) - 1):
+            l0, l1 = cam_loops[r_idx], cam_loops[r_idx + 1]
+            for k in range(m_cam):
+                k2 = (k + 1) % m_cam
+                bm.faces.new([l0[k], l0[k2], l1[k2], l1[k]])
+        # Close internal camera well floor at Y=3.20 mm so BackCover stays a closed watertight manifold
+        bm.faces.new(cam_loops[-1])
 
     corner_segs = 8
     inner_ring = []
@@ -667,13 +734,12 @@ def make_jack_boss_bm() -> bmesh.types.BMesh:
 
 
 def build_back_cover_mesh(name: str, col, mat) -> bpy.types.Object:
-    """Build smooth pebble back cover via conformal master shell + EXACT cuts + U-bay + grip ridge."""
-    bm = make_back_shell_master_bm()
+    """Build smooth pebble back cover with integral seamless camera boss + EXACT cuts + U-bay + grip ridge."""
+    bm = make_back_shell_master_bm(with_camera_boss=True)
     ob = create_mesh_obj(name, bm, col, mat=mat, sharp_deg=38.0, weighted_normal=False)
 
-    # Boolean cutouts (camera hole, C-ring groove, acoustic pinhole, tilted speaker, conformal Z U-bay)
+    # Boolean cutouts (C-ring groove, acoustic pinhole, tilted speaker, conformal Z U-bay; camera well is integral)
     ops = [
-        ("DIFFERENCE", create_mesh_obj("_tmp_cam_cut", make_prism_y_bm(circle_2d(CAM_CX, CAM_CZ, CAM_BEZEL_OD * 0.5 + 0.04 * MM, 56), Y_BACK_BASE + 0.8 * MM, Y_BACK_CREST + 2.0 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_cring_cut", build_back_c_ring_geom(CAM_CRING_OD * 0.5 + 0.06 * MM, CAM_CRING_ID * 0.5 - 0.06 * MM, 1.30 * MM, 0.50 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_pin_cut", make_prism_y_bm(circle_2d(PIN_CX, PIN_CZ, PIN_D * 0.5, 28), Y_BACK_BASE + 2.0 * MM, Y_BACK_CREST + 2.0 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_spk_cut", make_prism_y_bm(pill_2d(SPK_CX, SPK_CZ, SPK_L, SPK_W, SPK_TILT_RAD, 12), Y_BACK_BASE + 2.0 * MM, Y_BACK_CREST + 2.0 * MM), col, weighted_normal=False)),
@@ -907,40 +973,237 @@ def build_dpad_assembly(prefix: str, col, mats: dict, is_black: bool) -> list:
     return objs
 
 
+def make_revolved_y_bm(cx: float, cz: float, profile_ry: list, segs: int = 56) -> bmesh.types.BMesh:
+    """Create a closed manifold solid of revolution around the Y optical axis (cx, *, cz)."""
+    bm = bmesh.new()
+    rings = [
+        [
+            bm.verts.new((cx + rad * math.cos(2 * math.pi * k / segs), yy, cz + rad * math.sin(2 * math.pi * k / segs)))
+            for k in range(segs)
+        ]
+        for rad, yy in profile_ry
+    ]
+    n_p = len(rings)
+    for p in range(n_p):
+        p2 = (p + 1) % n_p
+        for k in range(segs):
+            k2 = (k + 1) % segs
+            bm.faces.new([rings[p][k], rings[p][k2], rings[p2][k2], rings[p2][k]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def make_convex_lens_y_bm(cx: float, cz: float, radius: float, y_back: float, y_edge: float, y_apex: float,
+                          segs: int = 48, dome_rings: int = 6) -> bmesh.types.BMesh:
+    """Create a closed manifold plano-convex optical lens element facing +Y with smooth spherical dome."""
+    bm = bmesh.new()
+    sag = y_apex - y_edge
+    # Compute exact sphere radius R_s = (r^2 + sag^2) / (2 * sag) for true spherical optical curvature
+    r_sphere = (radius * radius + sag * sag) / max(2.0 * sag, 1e-9)
+    y_center = y_apex - r_sphere
+
+    rings = []
+    # Back flat perimeter + cylindrical lens edge
+    rings.append([
+        bm.verts.new((cx + radius * math.cos(2 * math.pi * k / segs), y_back, cz + radius * math.sin(2 * math.pi * k / segs)))
+        for k in range(segs)
+    ])
+    for step in range(dome_rings):
+        frac = step / dome_rings
+        rad = radius * math.cos(frac * math.pi * 0.45)
+        yy = y_center + math.sqrt(max(0.0, r_sphere * r_sphere - rad * rad))
+        rings.append([
+            bm.verts.new((cx + rad * math.cos(2 * math.pi * k / segs), yy, cz + rad * math.sin(2 * math.pi * k / segs)))
+            for k in range(segs)
+        ])
+
+    for p in range(len(rings) - 1):
+        for k in range(segs):
+            k2 = (k + 1) % segs
+            bm.faces.new([rings[p][k], rings[p][k2], rings[p + 1][k2], rings[p + 1][k]])
+
+    # Back flat cap & smooth front pole vertex
+    bm.faces.new(list(reversed(rings[0])))
+    v_apex = bm.verts.new((cx, y_apex, cz))
+    for k in range(segs):
+        k2 = (k + 1) % segs
+        bm.faces.new([rings[-1][k], rings[-1][k2], v_apex])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
 def build_camera_module(prefix: str, col, mats: dict) -> list:
-    """Build multi-layer rear camera module matching details/2.jpg & 9.jpg."""
+    """后置相机沿 +Y 朝外，剖面坐标依次为半径和轴向位置。"""
     objs = []
-    segs = 56
 
-    def make_annulus(name: str, r_out: float, r_in: float, y0: float, y1: float, mat, bevel: float = 0.0):
-        pts_o = circle_2d(CAM_CX, CAM_CZ, r_out, segs)
-        pts_i = circle_2d(CAM_CX, CAM_CZ, r_in, segs)
-        bm = make_ring_y_bm(pts_o, pts_i, y0, y1, bevel_back=bevel, segs=2)
-        return create_mesh_obj(name, bm, col, mat=mat, sharp_deg=40.0)
+    # 1. Dark obsidian transition collar seated right inside BackCover's r=5.28 mm seamless inner aperture wall
+    #    creating the crisp black separation band between the body-colored raised lip and inner metallic wall.
+    collar_prof = [
+        (5.25 * MM, 5.70 * MM),
+        (5.25 * MM, 6.96 * MM),
+        (5.00 * MM, 6.96 * MM),
+        (4.95 * MM, 6.92 * MM),
+        (4.94 * MM, 6.84 * MM),
+        (4.94 * MM, 5.70 * MM),
+    ]
+    objs.append(
+        create_mesh_obj(
+            f"{prefix}_CamOuterDarkCollar",
+            make_revolved_y_bm(CAM_CX, CAM_CZ, collar_prof, segs=64),
+            col,
+            mat=mats["dark_gloss"],
+            sharp_deg=42.0,
+        )
+    )
 
-    objs.append(make_annulus(f"{prefix}_CamOuterBezel", CAM_BEZEL_OD * 0.5, CAM_BEZEL_ID * 0.5, 4.4 * MM, 6.45 * MM, mats["cam_bezel"], bevel=0.12 * MM))
-    objs.append(make_annulus(f"{prefix}_CamDarkFrame", CAM_BEZEL_ID * 0.5 + 0.02 * MM, 2.45 * MM, 4.0 * MM, 5.88 * MM, mats["dark_gloss"], bevel=0.10 * MM))
-    objs.append(make_annulus(f"{prefix}_CamInnerBarrel", 2.46 * MM, 1.72 * MM, 3.6 * MM, 5.96 * MM, mats["dark_gunmetal"], bevel=0.08 * MM))
-    bm_sen = make_prism_y_bm(circle_2d(CAM_CX, CAM_CZ, 1.78 * MM, 36), 3.1 * MM, 5.20 * MM)
+    # 金属只沿孔壁向下翻边，正视可见宽度为 0.24 mm。
+    metal_wall_prof = [
+        (4.92 * MM, 5.70 * MM),
+        (4.92 * MM, 6.88 * MM),
+        (4.88 * MM, 6.85 * MM),
+        (4.86 * MM, 6.72 * MM),
+        (4.83 * MM, 6.58 * MM),
+        (4.78 * MM, 6.51 * MM),
+        (4.68 * MM, 6.48 * MM),
+        (4.68 * MM, 5.70 * MM),
+    ]
+    objs.append(
+        create_mesh_obj(
+            f"{prefix}_CamInnerMetalRing",
+            make_revolved_y_bm(CAM_CX, CAM_CZ, metal_wall_prof, segs=64),
+            col,
+            mat=mats["cam_bezel"],
+            sharp_deg=45.0,
+        )
+    )
+
+    # 宽黑镜座略向中心下沉，与压圈之间留装配间隙。
+    dark_frame_prof = [
+        (5.24 * MM, 4.40 * MM),
+        (5.24 * MM, 5.68 * MM),
+        (4.66 * MM, 5.68 * MM),
+        (4.66 * MM, 6.46 * MM),
+        (4.56 * MM, 6.47 * MM),
+        (2.38 * MM, 6.40 * MM),
+        (2.27 * MM, 6.35 * MM),
+        (2.27 * MM, 4.40 * MM),
+    ]
+    objs.append(
+        create_mesh_obj(
+            f"{prefix}_CamDarkFrame",
+            make_revolved_y_bm(CAM_CX, CAM_CZ, dark_frame_prof, segs=64),
+            col,
+            mat=mats["cam_deck"],
+            sharp_deg=42.0,
+        )
+    )
+
+    # 深灰压圈向前镜片收口，外径 4.50 mm。
+    trim_prof = [
+        (2.25 * MM, 5.95 * MM),
+        (2.25 * MM, 6.35 * MM),
+        (2.19 * MM, 6.40 * MM),
+        (2.05 * MM, 6.39 * MM),
+        (1.78 * MM, 6.26 * MM),
+        (1.74 * MM, 6.20 * MM),
+        (1.74 * MM, 5.95 * MM),
+    ]
+    objs.append(
+        create_mesh_obj(
+            f"{prefix}_CamInnerTrim",
+            make_revolved_y_bm(CAM_CX, CAM_CZ, trim_prof, segs=64),
+            col,
+            mat=mats["cam_trim"],
+            sharp_deg=40.0,
+        )
+    )
+
+    # 台阶分别承托前、中、后镜片，底部扩孔容纳滤光片和感光芯片。
+    barrel_prof = [
+        (2.23 * MM, 3.80 * MM),
+        (2.23 * MM, 5.93 * MM),
+        (1.72 * MM, 5.93 * MM),
+        (1.72 * MM, 6.20 * MM),
+        (1.54 * MM, 6.12 * MM),
+        (1.54 * MM, 5.84 * MM),
+        (1.30 * MM, 5.78 * MM),
+        (1.30 * MM, 5.16 * MM),
+        (1.16 * MM, 5.11 * MM),
+        (1.16 * MM, 4.93 * MM),
+        (0.96 * MM, 4.88 * MM),
+        (0.96 * MM, 4.38 * MM),
+        (1.16 * MM, 4.32 * MM),
+        (1.16 * MM, 3.80 * MM),
+    ]
+    objs.append(
+        create_mesh_obj(
+            f"{prefix}_CamInnerBarrel",
+            make_revolved_y_bm(CAM_CX, CAM_CZ, barrel_prof, segs=56),
+            col,
+            mat=mats["cavity_black"],
+            sharp_deg=35.0,
+        )
+    )
+
+    # 中、后镜片之间保留直径 1.12 mm 的通光孔。
+    aperture_prof = [
+        (1.14 * MM, 4.96 * MM),
+        (1.14 * MM, 5.08 * MM),
+        (0.60 * MM, 5.08 * MM),
+        (0.56 * MM, 5.04 * MM),
+        (0.56 * MM, 5.00 * MM),
+        (0.60 * MM, 4.96 * MM),
+    ]
+    ob_ap = create_mesh_obj(
+        f"{prefix}_CamApertureStop",
+        make_revolved_y_bm(CAM_CX, CAM_CZ, aperture_prof, segs=48),
+        col,
+        mat=mats["cavity_black"],
+        sharp_deg=35.0,
+    )
+    ob_ap.visible_shadow = False
+    objs.append(ob_ap)
+
+    # 7. Deeply recessed CMOS sensor ceramic package base (Y=3.40..3.78 mm, cleanly above BackCover cavity floor at 3.20 mm)
+    bm_sen_base = make_prism_y_bm(circle_2d(CAM_CX, CAM_CZ, 2.40 * MM, 48), 3.40 * MM, 3.78 * MM)
+    objs.append(create_mesh_obj(f"{prefix}_CamSensorBase", bm_sen_base, col, mat=mats["cavity_black"], sharp_deg=35.0))
+
+    # 传感器和独立的红外截止滤光片。
+    bm_sen = make_prism_y_bm(
+        rounded_rect_2d(CAM_CX, CAM_CZ, 1.68 * MM, 1.26 * MM, 0.10 * MM, 4),
+        3.80 * MM,
+        4.02 * MM,
+        bevel_back=0.04 * MM,
+        segs=2,
+    )
     objs.append(create_mesh_obj(f"{prefix}_CamSensor", bm_sen, col, mat=mats["sensor"], sharp_deg=40.0))
 
-    bm_lens = bmesh.new()
-    r_l = 1.71 * MM
-    l_prof = [(r_l, 5.35 * MM), (r_l, 5.76 * MM), (r_l * 0.70, 5.93 * MM), (r_l * 0.35, 6.03 * MM)]
-    l_rings = [[bm_lens.verts.new((CAM_CX + rad * math.cos(2 * math.pi * k / 36), yy, CAM_CZ + rad * math.sin(2 * math.pi * k / 36))) for k in range(36)] for rad, yy in l_prof]
-    for p in range(len(l_rings) - 1):
-        for k in range(36):
-            k2 = (k + 1) % 36
-            bm_lens.faces.new([l_rings[p][k], l_rings[p][k2], l_rings[p + 1][k2], l_rings[p + 1][k]])
-    bm_lens.faces.new(list(reversed(l_rings[0])))
-    vcl = bm_lens.verts.new((CAM_CX, 6.07 * MM, CAM_CZ))
-    for k in range(36):
-        k2 = (k + 1) % 36
-        bm_lens.faces.new([l_rings[-1][k], l_rings[-1][k2], vcl])
-    bmesh.ops.recalc_face_normals(bm_lens, faces=bm_lens.faces)
-    ob_lens = create_mesh_obj(f"{prefix}_CamLensGlass", bm_lens, col, mat=mats["lens_glass"], sharp_deg=45.0)
-    ob_lens.visible_shadow = False
-    objs.append(ob_lens)
+    ir_filter = make_prism_y_bm(circle_2d(CAM_CX, CAM_CZ, 1.12 * MM, 48), 4.08 * MM, 4.25 * MM)
+    objs.append(create_mesh_obj(f"{prefix}_CamIRFilter", ir_filter, col, mat=mats["ir_filter"]))
+
+    # 从感光面向外排列。半径、背面、边缘、顶点均以毫米计。
+    for role, slot, radius, back, edge, apex in (
+        ("Rear", "RearLensGlass", 0.92, 4.40, 4.55, 4.87),
+        ("Middle", "MiddleLensGlass", 1.26, 5.18, 5.32, 5.69),
+        ("Front", "LensGlass", 1.50, 5.86, 6.01, 6.35),
+    ):
+        lens = make_convex_lens_y_bm(CAM_CX, CAM_CZ, radius * MM, back * MM, edge * MM, apex * MM)
+        obj = create_mesh_obj(f"{prefix}_CamLensGlass_{role}", lens, col, mat=mats[slot], sharp_deg=55.0)
+        obj.visible_shadow = False
+        objs.append(obj)
+
+    # 11. Full-aperture outer protective cover glass spanning the Ø 10.50 mm integral camera opening
+    bm_cover = make_prism_y_bm(
+        circle_2d(CAM_CX, CAM_CZ, 5.25 * MM, 64),
+        6.99 * MM,
+        CAM_COVER_GLASS_Y,
+        bevel_back=0.04 * MM,
+        segs=2,
+    )
+    ob_cover = create_mesh_obj(f"{prefix}_CamLensGlass_Cover", bm_cover, col, mat=mats["cam_cover_glass"], sharp_deg=45.0)
+    ob_cover.visible_shadow = False
+    objs.append(ob_cover)
+
     return objs
 
 
@@ -1206,7 +1469,7 @@ def _make_crystal_keycap_mat(name: str, is_black: bool) -> bpy.types.Material:
 
 
 def _make_perforated_mesh_mat(name: str, is_black: bool) -> bpy.types.Material:
-    """Fine acoustic perforation dot mesh matching details/2.jpg with subtle bump depth."""
+    """Deep matte-black micro-woven acoustic dust filter cloth with subtle organic micro-fiber fuzz."""
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -1218,62 +1481,150 @@ def _make_perforated_mesh_mat(name: str, is_black: bool) -> bpy.types.Material:
     nt.links.new(sep.outputs["X"], comb.inputs["X"])
     nt.links.new(sep.outputs["Z"], comb.inputs["Y"])
 
+    # Fine micro-woven acoustic mesh pores
     vor = nt.nodes.new("ShaderNodeTexVoronoi")
     vor.voronoi_dimensions = "2D"
-    vor.inputs["Scale"].default_value = 2050.0
-    vor.inputs["Randomness"].default_value = 0.0
+    vor.inputs["Scale"].default_value = 5200.0
+    vor.inputs["Randomness"].default_value = 0.24
     nt.links.new(comb.outputs["Vector"], vor.inputs["Vector"])
 
     ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.28
-    ramp.color_ramp.elements[1].position = 0.36
+    ramp.color_ramp.elements[0].position = 0.18
+    ramp.color_ramp.elements[1].position = 0.46
     nt.links.new(vor.outputs["Distance"], ramp.inputs["Fac"])
 
-    metal_col = (0.065, 0.070, 0.078, 1.0) if is_black else (0.36, 0.37, 0.39, 1.0)
-    hole_col = (0.004, 0.004, 0.005, 1.0) if is_black else (0.015, 0.015, 0.018, 1.0)
+    # Subtle micro-fiber / felt dust-cover fuzz modulating the woven fibers while keeping pores deep black
+    fuzz = nt.nodes.new("ShaderNodeTexNoise")
+    fuzz.inputs["Scale"].default_value = 4400.0
+    fuzz.inputs["Detail"].default_value = 9.0
+    fuzz.inputs["Roughness"].default_value = 0.82
+    nt.links.new(tc.outputs["Object"], fuzz.inputs["Vector"])
+
+    fuzz_range = nt.nodes.new("ShaderNodeMapRange")
+    fuzz_range.inputs["From Min"].default_value = 0.22
+    fuzz_range.inputs["From Max"].default_value = 0.78
+    fuzz_range.inputs["To Min"].default_value = 0.50
+    fuzz_range.inputs["To Max"].default_value = 1.00
+    nt.links.new(fuzz.outputs["Fac"], fuzz_range.inputs["Value"])
+
+    mul_height = nt.nodes.new("ShaderNodeMath")
+    mul_height.operation = "MULTIPLY"
+    mul_height.use_clamp = True
+    nt.links.new(ramp.outputs["Color"], mul_height.inputs[0])
+    nt.links.new(fuzz_range.outputs["Result"], mul_height.inputs[1])
+
+    # Both White and Black phones use a jet-black / deep charcoal non-metallic acoustic dust filter cloth
+    fiber_col = (0.025, 0.025, 0.027, 1.0) if not is_black else (0.022, 0.022, 0.024, 1.0)
+    pore_col = (0.0004, 0.0004, 0.0005, 1.0)
 
     mix_c = nt.nodes.new("ShaderNodeMix")
     mix_c.data_type = "RGBA"
-    mix_c.inputs[6].default_value = hole_col
-    mix_c.inputs[7].default_value = metal_col
-    nt.links.new(ramp.outputs["Color"], mix_c.inputs[0])
+    mix_c.inputs[6].default_value = pore_col
+    mix_c.inputs[7].default_value = fiber_col
+    nt.links.new(mul_height.outputs["Value"], mix_c.inputs[0])
     nt.links.new(mix_c.outputs[2], bsdf.inputs["Base Color"])
 
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.65
-    bump.inputs["Distance"].default_value = 0.00025
-    nt.links.new(ramp.outputs["Color"], bump.inputs["Height"])
+    bump.inputs["Strength"].default_value = 0.72
+    bump.inputs["Distance"].default_value = 0.00018
+    nt.links.new(mul_height.outputs["Value"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
-    bsdf.inputs["Metallic"].default_value = 0.72
-    bsdf.inputs["Roughness"].default_value = 0.34
+    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["Roughness"].default_value = 0.90
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.14
+    if "Sheen Weight" in bsdf.inputs:
+        bsdf.inputs["Sheen Weight"].default_value = 0.22
+    if "Sheen Roughness" in bsdf.inputs:
+        bsdf.inputs["Sheen Roughness"].default_value = 0.78
+    if "Sheen Tint" in bsdf.inputs:
+        bsdf.inputs["Sheen Tint"].default_value = (0.055, 0.055, 0.060, 1.0)
     return mat
 
 
-def _make_lens_glass_mat(name: str) -> bpy.types.Material:
-    """Coated camera lens glass with shadow-ray bypass."""
+def _make_optical_glass_mat(
+    name: str,
+    *,
+    ior: float = 1.52,
+    roughness: float = 0.010,
+    refl_color=(0.94, 0.97, 1.0),
+    transp_color=(0.985, 0.990, 0.996),
+    min_refl: float = 0.04,
+    max_refl: float = 0.92,
+) -> bpy.types.Material:
+    """Thin-film / AR-coated optical camera glass with Fresnel reflection and shadow/diffuse/backfacing bypass.
+
+    Bypassing shadow, diffuse, and backfacing rays keeps multi-element lens stacks crystal clear in Cycles
+    without internal TIR blackening while preserving crisp coated specular reflections on every optical surface.
+    """
     mat = bpy.data.materials.new(name)
     mat.surface_render_method = "BLENDED"
     nt = mat.node_tree
-    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
-    bsdf.inputs["Base Color"].default_value = (0.94, 0.96, 1.0, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.02
-    bsdf.inputs["IOR"].default_value = 1.52
-    bsdf.inputs["Transmission Weight"].default_value = 0.98
-    if "Thin Film Thickness" in bsdf.inputs:
-        bsdf.inputs["Thin Film Thickness"].default_value = 430.0
-        bsdf.inputs["Thin Film IOR"].default_value = 1.38
+    nt.nodes.clear()
 
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
     lp = nt.nodes.new("ShaderNodeLightPath")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    fresnel = nt.nodes.new("ShaderNodeFresnel")
+    fresnel.inputs["IOR"].default_value = ior
+
+    ramp = nt.nodes.new("ShaderNodeMapRange")
+    ramp.inputs["From Min"].default_value = 0.0
+    ramp.inputs["From Max"].default_value = 1.0
+    ramp.inputs["To Min"].default_value = min_refl
+    ramp.inputs["To Max"].default_value = max_refl
+    nt.links.new(fresnel.outputs["Fac"], ramp.inputs["Value"])
+
     transp = nt.nodes.new("ShaderNodeBsdfTransparent")
-    transp.inputs["Color"].default_value = (0.98, 0.99, 1.0, 1.0)
-    mix_sh = nt.nodes.new("ShaderNodeMixShader")
-    nt.links.new(lp.outputs["Is Shadow Ray"], mix_sh.inputs["Fac"])
-    nt.links.new(bsdf.outputs["BSDF"], mix_sh.inputs[1])
-    nt.links.new(transp.outputs["BSDF"], mix_sh.inputs[2])
-    nt.links.new(mix_sh.outputs["Shader"], out.inputs["Surface"])
+    transp.inputs["Color"].default_value = (*transp_color, 1.0)
+
+    glossy = nt.nodes.new("ShaderNodeBsdfGlossy")
+    glossy.inputs["Color"].default_value = (*refl_color, 1.0)
+    glossy.inputs["Roughness"].default_value = roughness
+
+    mix_fresnel = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(ramp.outputs["Result"], mix_fresnel.inputs["Fac"])
+    nt.links.new(transp.outputs["BSDF"], mix_fresnel.inputs[1])
+    nt.links.new(glossy.outputs["BSDF"], mix_fresnel.inputs[2])
+
+    bypass_sd = nt.nodes.new("ShaderNodeMath")
+    bypass_sd.operation = "MAXIMUM"
+    nt.links.new(lp.outputs["Is Shadow Ray"], bypass_sd.inputs[0])
+    nt.links.new(lp.outputs["Is Diffuse Ray"], bypass_sd.inputs[1])
+
+    bypass_all = nt.nodes.new("ShaderNodeMath")
+    bypass_all.operation = "MAXIMUM"
+    nt.links.new(bypass_sd.outputs["Value"], bypass_all.inputs[0])
+    nt.links.new(geom.outputs["Backfacing"], bypass_all.inputs[1])
+
+    mix_bypass = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(bypass_all.outputs["Value"], mix_bypass.inputs["Fac"])
+    nt.links.new(mix_fresnel.outputs["Shader"], mix_bypass.inputs[1])
+    nt.links.new(transp.outputs["BSDF"], mix_bypass.inputs[2])
+    nt.links.new(mix_bypass.outputs["Shader"], out.inputs["Surface"])
     return mat
+
+
+# Cycles 和 glTF 共用折射率、粗糙度和透射色。保留原有前镜片材质名。
+LENS_OPTICS = {
+    "LensGlass": (1.56, 0.042, (0.92, 0.93, 0.96), (0.46, 0.45, 0.55)),
+    "MiddleLensGlass": (1.60, 0.058, (0.83, 0.84, 0.89), (0.30, 0.34, 0.46)),
+    "RearLensGlass": (1.54, 0.075, (0.70, 0.72, 0.76), (0.27, 0.24, 0.37)),
+}
+
+
+def _make_cam_cover_glass_mat(name: str) -> bpy.types.Material:
+    """Full-aperture outer protective mineral cover glass with sharp studio reflection."""
+    return _make_optical_glass_mat(
+        name,
+        ior=1.52,
+        roughness=0.008,
+        refl_color=(0.25, 0.26, 0.28),
+        transp_color=(0.990, 0.993, 0.996),
+        min_refl=0.008,
+        max_refl=0.58,
+    )
 
 
 def _make_screen_mat(name: str, is_lit: bool) -> bpy.types.Material:
@@ -1314,7 +1665,7 @@ def create_colorway_materials(variant: str) -> dict:
             "trim_rim": _make_pbr_mat(p + "TrimRim", (0.76, 0.63, 0.54), metallic=0.96, roughness=0.13, noise_rough=0.01),
             "mid_band": _make_pbr_mat(p + "MidBand", (0.64, 0.34, 0.19), metallic=0.96, roughness=0.11, noise_rough=0.01),
             "accent": _make_pbr_mat(p + "Accent", (0.68, 0.38, 0.22), metallic=0.88, roughness=0.18),
-            "cam_bezel": _make_pbr_mat(p + "CamBezel", (0.54, 0.30, 0.17), metallic=0.82, roughness=0.19),
+            "cam_bezel": _make_pbr_mat(p + "CamBezel", (0.32, 0.21, 0.12), metallic=0.93, roughness=0.32),
             "front_face": _make_graphic_overlay_mat(p + "FrontLogo", body_col, "T_i518_FrontLogo_White.png", roughness=0.16, coat=0.25),
             "back_shell": _make_graphic_overlay_mat(p + "BackGraphic", body_col, "T_i518_BackGraphic_White.png", roughness=0.12, coat=0.95, coat_rough=0.035),
             "keypad": _make_graphic_overlay_mat(p + "Keypad", key_col, "T_i518_Keypad_White.png", roughness=0.18, coat=0.20, coat_rough=0.08),
@@ -1335,7 +1686,7 @@ def create_colorway_materials(variant: str) -> dict:
             "trim_rim": _make_pbr_mat(p + "TrimRim", (0.48, 0.23, 0.08), metallic=0.88, roughness=0.22, noise_rough=0.02),
             "mid_band": _make_pbr_mat(p + "MidBand", orange_col, metallic=0.0, roughness=0.20, coat=0.22, coat_rough=0.08),
             "accent": _make_pbr_mat(p + "Accent", orange_col, metallic=0.0, roughness=0.17, coat=0.35, coat_rough=0.06),
-            "cam_bezel": _make_pbr_mat(p + "CamBezel", (0.14, 0.14, 0.15), metallic=0.85, roughness=0.22),
+            "cam_bezel": _make_pbr_mat(p + "CamBezel", (0.36, 0.37, 0.39), metallic=0.93, roughness=0.30),
             "front_face": _make_graphic_overlay_mat(p + "FrontLogo", body_col, "T_i518_FrontLogo_Black.png", roughness=0.14, coat=0.5),
             "back_shell": _make_graphic_overlay_mat(p + "BackGraphic", body_col, "T_i518_BackGraphic_Black.png", roughness=0.12, coat=1.0, coat_rough=0.035),
             "keypad": _make_graphic_overlay_mat(p + "Keypad", key_col, "T_i518_Keypad_Black.png", roughness=0.16, coat=0.20, coat_rough=0.08),
@@ -1345,20 +1696,28 @@ def create_colorway_materials(variant: str) -> dict:
             "screen": _make_screen_mat(p + "Screen", is_lit=False),
         }
 
-    dark_gloss_col = (0.025, 0.016, 0.012) if not is_black else (0.012, 0.012, 0.014)
+    dark_gloss_col = (0.007, 0.007, 0.008) if not is_black else (0.006, 0.006, 0.007)
     mats.update({
         "front_glass": _make_optical_acrylic_mat(p + "FrontGlass", ior=1.49, roughness=0.015),
         "screen_bezel": _make_pbr_mat(p + "ScreenBezel", (0.010, 0.010, 0.012), metallic=0.0, roughness=0.80),
         "crystal_cap": _make_crystal_keycap_mat(p + "CrystalKeycap", is_black),
-        "lens_glass": _make_lens_glass_mat(p + "LensGlass"),
+        "cam_cover_glass": _make_cam_cover_glass_mat(p + "CamCoverGlass"),
+        "cam_deck": _make_pbr_mat(p + "CamDeck", (0.003, 0.003, 0.004), roughness=0.48, ior=1.19),
+        "cam_trim": _make_pbr_mat(p + "CamTrim", (0.026, 0.026, 0.030), metallic=0.42, roughness=0.36),
+        "ir_filter": _make_pbr_mat(p + "CamIRFilter", (0.005, 0.004, 0.008), roughness=0.24, transmission=0.18),
         "acoustic_mesh": _make_perforated_mesh_mat(p + "AcousticMesh", is_black),
         "dark_gunmetal": _make_pbr_mat(p + "DarkGunmetal", (0.07, 0.075, 0.085), metallic=0.90, roughness=0.18),
         "dark_gloss": _make_pbr_mat(p + "DarkGloss", dark_gloss_col, roughness=0.10, coat=0.9),
         "dark_matte": _make_pbr_mat(p + "DarkMatte", (0.025, 0.025, 0.028), roughness=0.55),
-        "cavity_black": _make_pbr_mat(p + "CavityBlack", (0.005, 0.005, 0.006), roughness=0.85),
+        "cavity_black": _make_pbr_mat(p + "CavityBlack", (0.004, 0.004, 0.005), roughness=0.85),
         "mesh_dark": _make_pbr_mat(p + "MeshDark", (0.035, 0.035, 0.038), metallic=0.4, roughness=0.65),
-        "sensor": _make_pbr_mat(p + "Sensor", (0.004, 0.007, 0.014), metallic=0.2, roughness=0.16, coat=0.85),
+        "sensor": _make_pbr_mat(p + "Sensor", (0.004, 0.004, 0.006), metallic=0.12, roughness=0.48),
     })
+    for slot, (ior, roughness, transmission, reflection) in LENS_OPTICS.items():
+        mats[slot] = _make_optical_glass_mat(
+            p + slot, ior=ior, roughness=roughness, transp_color=transmission,
+            refl_color=reflection, min_refl=0.012, max_refl=0.68,
+        )
     return mats
 
 
@@ -1483,9 +1842,9 @@ def build_phone(variant: str, offset_x: float):
     objs.append(build_back_c_ring(f"{prefix}_BackCamCRing", col, mats["accent"]))
     objs.extend(build_camera_module(prefix, col, mats))
 
-    bm_pin_m = make_prism_y_bm(circle_2d(PIN_CX, PIN_CZ, PIN_D * 0.48, 28), Y_BACK_BASE + 2.0 * MM, back_surface_y(PIN_CX, PIN_CZ) - 0.56 * MM)
+    bm_pin_m = make_prism_y_bm(circle_2d(PIN_CX, PIN_CZ, PIN_D * 0.48, 28), Y_BACK_BASE + 2.0 * MM, back_surface_y(PIN_CX, PIN_CZ) - 0.30 * MM)
     objs.append(create_mesh_obj(f"{prefix}_BackPinMesh", bm_pin_m, col, mat=mats["acoustic_mesh"], sharp_deg=35.0))
-    bm_spk_m = make_prism_y_bm(pill_2d(SPK_CX, SPK_CZ, SPK_L - 0.08 * MM, SPK_W - 0.08 * MM, SPK_TILT_RAD, 12), Y_BACK_BASE + 2.0 * MM, back_surface_y(SPK_CX, SPK_CZ) - 0.56 * MM)
+    bm_spk_m = make_prism_y_bm(pill_2d(SPK_CX, SPK_CZ, SPK_L - 0.08 * MM, SPK_W - 0.08 * MM, SPK_TILT_RAD, 12), Y_BACK_BASE + 2.0 * MM, back_surface_y(SPK_CX, SPK_CZ) - 0.30 * MM)
     objs.append(create_mesh_obj(f"{prefix}_BackSpeakerMesh", bm_spk_m, col, mat=mats["acoustic_mesh"], sharp_deg=35.0))
 
     # 8. BottomPortPlate + 3.5mm Boss + Ports

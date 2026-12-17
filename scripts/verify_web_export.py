@@ -24,7 +24,7 @@ EXPECTED_EXTENSIONS = {
     "KHR_materials_emissive_strength",
     "KHR_materials_unlit",
 }
-EXPECTED_VARIANT_TRIS = 56156
+EXPECTED_VARIANT_TRIS = 60524
 EXPECTED_KEY_BASE_TRIS = 752
 EXPECTED_KEY_CAP_TRIS = 3296
 
@@ -167,6 +167,44 @@ def count_mesh_tris(gltf: dict, mesh_idx: int) -> int:
         else:
             total += gltf["accessors"][prim["attributes"]["POSITION"]]["count"] // 3
     return total
+
+
+def verify_camera(gltf: dict, bin_blob: bytes, variant: str) -> None:
+    """直接从导出顶点检查正视比例及光轴方向的装配间隙。"""
+    prefix = f"i518_{variant}_Cam"
+    parts = {}
+    for node in gltf["nodes"]:
+        name = node.get("name", "")
+        if name.startswith(prefix) and "mesh" in node:
+            prim = gltf["meshes"][node["mesh"]]["primitives"][0]
+            points = read_accessor_vec(gltf, bin_blob, prim["attributes"]["POSITION"])
+            parts[name[len(prefix):]] = (points, gltf["materials"][prim["material"]])
+
+    cover = parts["LensGlass_Cover"][0]
+    xs, ys, _ = zip(*cover)
+    cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+
+    def radii(part):
+        return [math.hypot(x - cx, y - cy) * 1000 for x, y, _ in parts[part][0]]
+
+    metal = radii("InnerMetalRing")
+    assert 0.20 <= max(metal) - min(metal) <= 0.30, f"{variant} metal rim width"
+    assert 0.40 <= max(radii("InnerTrim")) / max(radii("LensGlass_Cover")) <= 0.45, variant
+    assert 0.50 <= min(radii("ApertureStop")) <= 0.60, f"{variant} pupil radius"
+
+    # glTF 后盖朝 -Z。各镜片之间不能重叠，滤光片必须覆盖感光面。
+    assert max(radii("IRFilter")) > max(radii("Sensor")), variant
+    previous = -math.inf
+    for part in ("LensGlass_Cover", "LensGlass_Front", "LensGlass_Middle", "ApertureStop",
+                 "LensGlass_Rear", "IRFilter", "Sensor"):
+        depths = [p[2] for p in parts[part][0]]
+        assert previous < min(depths), f"{variant} optical stack overlap at {part}"
+        previous = max(depths)
+    for role, ior in (("Front", 1.56), ("Middle", 1.60), ("Rear", 1.54)):
+        ext = parts[f"LensGlass_{role}"][1]["extensions"]
+        assert ext["KHR_materials_transmission"]["transmissionFactor"] > 0.9
+        assert abs(ext["KHR_materials_ior"]["ior"] - ior) < 1e-4
+    assert "KHR_materials_iridescence" not in parts["Sensor"][1].get("extensions", {})
 
 
 def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, blend_path: Path | None) -> None:
@@ -316,6 +354,13 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
             f"{variant} FrontGlass roughnessFactor must be 0.0 to avoid transmission mip blur"
         )
 
+        cg_mat = materials[mat_names[f"M_i518_{variant}_CamCoverGlass"]]
+        cg_ext = cg_mat.get("extensions", {})
+        assert "KHR_materials_transmission" in cg_ext
+        assert abs(cg_ext["KHR_materials_ior"]["ior"] - 1.52) < 1e-4
+
+        verify_camera(gltf, bin_blob, variant)
+
         dm_mat = materials[mat_names[f"M_i518_{variant}_DarkMatte"]]
         assert "KHR_materials_unlit" in dm_mat.get("extensions", {})
 
@@ -381,7 +426,8 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
         _, _, bpp_b, px_b = decode_png_rgb(image_raw_by_name[base_name])
         lums = [px_b[i] for i in range(0, len(px_b), bpp_b)]
         contrast = max(lums) - min(lums)
-        assert contrast >= 40, (
+        # 深黑色细织声学防尘网在单次 sRGB 编码下像素位于深炭黑区间（约 8..45），确保微织孔隙与纤维保留清晰对比度
+        assert contrast >= 28, (
             f"{base_name} lacks acoustic perforation contrast: min={min(lums)}, max={max(lums)}"
         )
 

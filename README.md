@@ -78,7 +78,9 @@ flowchart LR
 
 `build_i518.py` 同时生成摄影棚场景：`1.2 m` 背景板、六盏矩形面积灯、AgX 色彩管理与 Medium High Contrast look。Cycles 的最大反弹次数为 `12`，透射与透明反弹同为 `12`，以避免透明键帽与前玻璃在低反弹预算下发黑。
 
-渲染设备按 CUDA、OptiX、CPU 的顺序探测；存在非 CPU 设备时启用 GPU，否则使用 CPU。`render_validation.py` 以 `64` 采样与 OpenImageDenoise 在本地 `validation/` 目录渲染 17 张机位图，镜头焦距覆盖 `68–100 mm`，每个镜头仅显示所需配色，并同步 8 张预览图至 `docs/assets/`。若本地 `assets/references/` 存在参考照片，Pillow 会额外在 `validation/` 合成 5 张照片对照板与 1 张展示板；缺少参考照片时自动跳过对照板。
+渲染脚本依次探测 OptiX 和 CUDA，找不到兼容的 GPU 或设置了 `CUDA_VISIBLE_DEVICES=""` 时使用 CPU。
+
+`render_validation.py` 默认使用 64 次采样与 OpenImageDenoise，在 `validation/` 目录渲染 23 张机位图，焦距覆盖 `68–100 mm`。两种配色均包含摄像头正视、斜视和侧视微距，便于检查金属内环宽度、镜片反光与遮挡。脚本会将 8 张预览图同步至 `docs/assets/`。本地 `assets/references/` 中的参考照片齐全时，Pillow 还会合成 6 张照片对照板与 1 张展示板。
 
 对照板标签优先使用 Noto Sans SC Bold，缺失时回退 Liberation Sans Bold；两种字体均随仓库提供。
 
@@ -90,7 +92,7 @@ flowchart LR
 | 屏幕 | 显示区、非全贴合结构、听筒开孔与冲孔网罩 |
 | 键盘 | 数字键、左右软键、方向键与 OK 键；双层透明键帽 |
 | 底部 | Micro-USB、`3.5 mm` 耳机孔、麦克风、挂绳孔 |
-| 背面 | 200 万像素摄像头、C 环、扬声器网罩、麦克风孔与品牌标识 |
+| 背面 | 200 万像素摄像头（保护玻璃、三片式镜组、光阑与滤光片）、C 环、扬声器网罩、麦克风孔与品牌标识 |
 | 材质 | 白色/黑色机身、铜色/橙色中框、亚克力玻璃、透明键帽 |
 | 纹理 | 13 张 PNG，Cairo 程序化生成 |
 
@@ -106,7 +108,7 @@ flowchart LR
 - `docs/assets/`：README 中展示的 8 张预览渲染图（由 `render_validation.py` 自动同步）。
 - `assets/fonts/`：3 个 SIL Open Font License 1.1 开源字体（`LiberationSans-Regular.ttf`、`LiberationSans-Bold.ttf`、`NotoSansSC-Bold.otf`）、`fonts.conf`、`OFL.txt` 与 `NOTICE.txt`。
 - `assets/references/`（仅本地，已 `.gitignore`）：参考照片目录，不随仓库分发。
-- `validation/`（仅本地，已 `.gitignore`）：完整 17 张机位图、展示板与对照板输出目录，不随仓库分发。
+- `validation/`（仅本地，已 `.gitignore`）保存 23 张机位图、展示板与对照板，不随仓库分发。
 - `dist/`（仅本地，已 `.gitignore`）：Web 资产包导出产物目录，不随仓库提交，以 GitHub Release 附件形式发布。
 - `.blender_project/project.toml`：Blender 项目信息。
 - `AGENTS.md`、`.agents/skills/`：协作规范与提交信息技能。
@@ -144,7 +146,7 @@ blender --background --python scripts/build_i518.py
 blender --background i518.blend --python scripts/render_validation.py
 ```
 
-向本地 `validation/` 输出 17 张机位图、按需合成对照板，并将 README 引用的 8 张预览图同步至 `docs/assets/`。渲染结束后恢复场景的相机、分辨率与采样设置。
+默认渲染全部 23 个机位，再恢复场景相机、分辨率与采样设置。镜组的片数与内部尺寸按真机外观建模，供渲染使用。
 
 修改纹理后，应按 1 → 2 → 3 的顺序重新执行。仅替换 `textures/` 中的文件不会更新 `.blend` 内已打包的纹理；仅重建模型而不重新渲染，则无法发现视觉回归。
 

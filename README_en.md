@@ -78,7 +78,9 @@ The script sets `FONTCONFIG_FILE` to `assets/fonts/fonts.conf`, restricting font
 
 `build_i518.py` also generates the studio scene: a `1.2 m` backdrop, six rectangular area lights, AgX color management, and the Medium High Contrast look. Cycles uses `12` maximum bounces, with transmission and transparent bounces also set to `12`, to prevent the clear caps and front glass from rendering black under a low bounce budget.
 
-The render device is probed in the order CUDA, OptiX, CPU; a non-CPU device enables GPU rendering, otherwise CPU is used. `render_validation.py` renders 17 camera views into the local `validation/` directory at `64` samples with OpenImageDenoise, using lenses from `68–100 mm` and showing only the required colorway per view, and syncs the 8 README preview renders into `docs/assets/`. When local reference photos exist in `assets/references/`, Pillow also composes 5 photo comparison boards and 1 showcase sheet in `validation/`; missing reference photos skip the comparison boards cleanly.
+The validation script checks OptiX and then CUDA. It uses the CPU if no compatible GPU is available or if you set `CUDA_VISIBLE_DEVICES=""`.
+
+By default, `render_validation.py` renders 23 views in `validation/` at 64 samples with OpenImageDenoise and focal lengths of `68–100 mm`. Straight-on, oblique and side macro views of each rear camera show the inner rim, reflections and lens occlusion. The script copies 8 previews to `docs/assets/`. With a complete set of reference photos in `assets/references/`, Pillow also creates 6 comparison boards and a showcase sheet.
 
 Board labels use Noto Sans SC Bold, with Liberation Sans Bold as fallback; both fonts are bundled with the repository.
 
@@ -90,7 +92,7 @@ Board labels use Noto Sans SC Bold, with Liberation Sans Bold as fallback; both 
 | Screen | Display area, non-laminated construction, earpiece opening and perforated mesh |
 | Keypad | Numeric keys, left and right softkeys, D-pad and OK key; two-layer clear caps |
 | Bottom | Micro-USB, `3.5 mm` headphone jack, microphone, lanyard opening |
-| Rear | 2.0-megapixel camera, C-ring, speaker mesh, microphone hole, and brand markings |
+| Rear | 2.0-megapixel camera model with cover glass, three lens elements, aperture stop and filter, C-ring, speaker mesh, microphone hole, and brand markings |
 | Materials | White/black body, copper/orange mid-frame, acrylic glass, clear caps |
 | Textures | 13 PNGs, generated procedurally with Cairo |
 
@@ -106,7 +108,7 @@ Board labels use Noto Sans SC Bold, with Liberation Sans Bold as fallback; both 
 - `docs/assets/`: 8 preview renders shown in the README (synced automatically by `render_validation.py`).
 - `assets/fonts/`: 3 SIL Open Font License 1.1 fonts (`LiberationSans-Regular.ttf`, `LiberationSans-Bold.ttf`, `NotoSansSC-Bold.otf`), `fonts.conf`, `OFL.txt`, and `NOTICE.txt`.
 - `assets/references/` (local-only, gitignored): Reference photos directory; not distributed in this repository.
-- `validation/` (local-only, gitignored): Full 17 camera renders, showcase sheet, and comparison boards; not distributed in this repository.
+- `validation/` holds 23 rendered views, a showcase sheet and comparison boards. Git ignores this local directory.
 - `dist/` (local-only, gitignored): Web asset export outputs; not committed to Git and distributed via GitHub Release attachments.
 - `.blender_project/project.toml`: Blender project metadata.
 - `AGENTS.md`, `.agents/skills/`: Collaboration rules and commit-message skills.
@@ -144,7 +146,7 @@ Clears the previous `BBK_i518_White`, `BBK_i518_Black`, and `Studio_Lookdev` col
 blender --background i518.blend --python scripts/render_validation.py
 ```
 
-Writes 17 camera views and optional boards to the local `validation/` directory, syncs the 8 README preview renders into `docs/assets/`, then restores the scene camera, resolution, and sampling settings.
+The script renders all 23 views by default and restores the scene camera, resolution and sampling settings. The lens count and internal dimensions are visual approximations based on reference photographs.
 
 After changing textures, run steps 1 → 2 → 3 in order. Replacing files in `textures/` does not update the textures packed in the `.blend`; rebuilding without re-rendering will not reveal visual regressions.
 

@@ -49,11 +49,14 @@ KEY_IDS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "STAR", "0", "HASH"]
 VARIANTS = ("White", "Black")
 BLEND_FILE = REPO_ROOT / "i518.blend"
 
-# 排除在整机缝隙 AO 烘焙之外的部件关键字或后缀（透明覆盖件、发光屏幕、传感器、内腔遮罩）
+# 排除在整机缝隙 AO 烘焙之外的部件关键字或后缀（透明覆盖件、发光屏幕、传感器、光圈与内腔遮罩）
 AO_EXCLUDED_SUFFIXES = (
     "_FrontGlass",
     "_CrystalCap",
     "_CamLensGlass",
+    "_CamIRFilter",
+    "_CamApertureStop",
+    "_CamInnerBarrel",
     "_ScreenLCD",
     "_ScreenInnerBezel",
     "_InnerChassis",
@@ -65,7 +68,11 @@ AO_EXCLUDED_SUFFIXES = (
 NO_AO_MATERIAL_SUFFIXES = (
     "_FrontGlass",
     "_CrystalKeycap",
+    "_CamCoverGlass",
     "_LensGlass",
+    "_MiddleLensGlass",
+    "_RearLensGlass",
+    "_CamIRFilter",
     "_Screen",
     "_ScreenBezel",
     "_DarkMatte",
@@ -488,7 +495,7 @@ def create_variant_anchors(variant: str) -> dict[str, str]:
             Vector(
                 (
                     build_i518.CAM_CX,
-                    build_i518.back_surface_y(build_i518.CAM_CX, build_i518.CAM_CZ),
+                    build_i518.CAM_COVER_GLASS_Y,
                     build_i518.CAM_CZ,
                 )
             ),
@@ -878,10 +885,11 @@ def _bake_acoustic_mesh_maps(
         suffix: str,
         fill_rgba: tuple[float, float, float, float],
     ) -> bpy.types.Image:
+        # 使用线性浮点缓冲承接 Cycles 烘焙结果，避免 8-bit sRGB 图像被隐式编码后再叠加一次 _linear_to_srgb 导致双重伽马泛灰
         img = bpy.data.images.new(
-            f"_tmp_{variant}_acoustic_{suffix}", width=size, height=size, alpha=False, float_buffer=False
+            f"_tmp_{variant}_acoustic_{suffix}", width=size, height=size, alpha=False, float_buffer=True
         )
-        img.colorspace_settings.name = colorspace
+        img.colorspace_settings.name = "Non-Color"
         _init_image_fill(img, fill_rgba)
         tex_node.image = img
 
@@ -910,7 +918,7 @@ def _bake_acoustic_mesh_maps(
         img.pixels.foreach_get(buf)
         arr = np.flipud(buf.reshape((size, size, 4)))
         if colorspace == "sRGB":
-            # img.pixels 在 Blender 中为线性值，写入 sRGB PNG 前需编码回 sRGB
+            # 浮点线性缓冲仅做一次 sRGB 编码写入 PNG，确保深黑防尘网色值与 Cycles 渲染严格一致
             rgb_u8 = np.round(_linear_to_srgb(arr[..., :3]) * 255.0).astype(np.uint8)
         else:
             rgb_u8 = np.round(np.clip(arr[..., :3], 0.0, 1.0) * 255.0).astype(np.uint8)
@@ -918,7 +926,7 @@ def _bake_acoustic_mesh_maps(
         bpy.data.images.remove(img)
         return saved
 
-    bg_col = (0.065, 0.070, 0.078, 1.0) if variant == "Black" else (0.36, 0.37, 0.39, 1.0)
+    bg_col = (0.012, 0.012, 0.014, 1.0) if variant == "Black" else (0.014, 0.014, 0.016, 1.0)
     base_img = _run_bake("DIFFUSE", {"COLOR"}, "sRGB", "BaseColor", bg_col)
     norm_img = _run_bake("NORMAL", set(), "Non-Color", "Normal", (0.5, 0.5, 1.0, 1.0))
 
@@ -1016,11 +1024,11 @@ def _bake_crevice_ao_atlas(
     other_col.hide_viewport = True
     other_col.hide_render = True
 
-    # 隐藏透明覆盖件，防止玻璃/透明键帽遮挡底印刷孔与屏幕
+    # 隐藏透明覆盖件，防止玻璃/透明键帽遮挡底印刷孔、屏幕与摄像头深腔
     hidden_transparent = []
     for ob in cur_col.objects:
-        if ob.type == "MESH" and any(
-            ob.name.endswith(s) for s in ("_FrontGlass", "_CrystalCap", "_CamLensGlass")
+        if ob.type == "MESH" and (
+            ob.name.endswith(("_FrontGlass", "_CrystalCap")) or "_CamLensGlass" in ob.name
         ):
             hidden_transparent.append((ob, ob.hide_viewport, ob.hide_render))
             ob.hide_viewport = True
@@ -1162,7 +1170,7 @@ def rebuild_variant_materials(variant: str, args: argparse.Namespace, tmp_dir: P
         if ob.type != "MESH" or not ob.data.materials:
             continue
         mat = ob.data.materials[0]
-        if mat and any(n.type == "TEX_NOISE" for n in mat.node_tree.nodes):
+        if mat and not mat.name.endswith("_AcousticMesh") and any(n.type == "TEX_NOISE" for n in mat.node_tree.nodes):
             noise_objects.append(ob)
             if mat.name not in noise_mats:
                 noise_mats[mat.name] = _bake_tileable_noise_roughness(mat, tmp_dir, args.noise_size)
@@ -1262,8 +1270,16 @@ def rebuild_variant_materials(variant: str, args: argparse.Namespace, tmp_dir: P
             nt.links.new(t_nrm.outputs["Color"], nmap.inputs["Color"])
             nt.links.new(t_col.outputs["Color"], bsdf.inputs["Base Color"])
             nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
-            bsdf.inputs["Metallic"].default_value = 0.72
-            bsdf.inputs["Roughness"].default_value = 0.34
+            bsdf.inputs["Metallic"].default_value = 0.0
+            bsdf.inputs["Roughness"].default_value = 0.90
+            if "Specular IOR Level" in bsdf.inputs:
+                bsdf.inputs["Specular IOR Level"].default_value = 0.14
+            if "Sheen Weight" in bsdf.inputs:
+                bsdf.inputs["Sheen Weight"].default_value = 0.22
+            if "Sheen Roughness" in bsdf.inputs:
+                bsdf.inputs["Sheen Roughness"].default_value = 0.78
+            if "Sheen Tint" in bsdf.inputs:
+                bsdf.inputs["Sheen Tint"].default_value = (0.055, 0.055, 0.060, 1.0)
             _attach_gltf_output(nt, ao_img=use_ao)
 
         elif slot == "FrontGlass":
@@ -1284,14 +1300,24 @@ def rebuild_variant_materials(variant: str, args: argparse.Namespace, tmp_dir: P
             bsdf.inputs["Transmission Weight"].default_value = 0.98
             _attach_gltf_output(nt, thickness=0.50 * MM)
 
-        elif slot == "LensGlass":
+        elif slot == "CamCoverGlass":
             nt, bsdf = _rebuild_principled_base(mat)
             mat.surface_render_method = "BLENDED"
-            bsdf.inputs["Base Color"].default_value = (0.94, 0.96, 1.0, 1.0)
-            bsdf.inputs["Roughness"].default_value = 0.02
+            bsdf.inputs["Base Color"].default_value = (0.990, 0.993, 0.996, 1.0)
+            bsdf.inputs["Roughness"].default_value = 0.0
             bsdf.inputs["IOR"].default_value = 1.52
+            bsdf.inputs["Transmission Weight"].default_value = 1.0
+            _attach_gltf_output(nt, thickness=0.15 * MM, iridescence=0.18)
+
+        elif slot in build_i518.LENS_OPTICS:
+            ior, roughness, transmission, _ = build_i518.LENS_OPTICS[slot]
+            nt, bsdf = _rebuild_principled_base(mat)
+            mat.surface_render_method = "BLENDED"
+            bsdf.inputs["Base Color"].default_value = (*transmission, 1.0)
+            bsdf.inputs["Roughness"].default_value = roughness
+            bsdf.inputs["IOR"].default_value = ior
             bsdf.inputs["Transmission Weight"].default_value = 0.98
-            _attach_gltf_output(nt, thickness=0.70 * MM, iridescence=0.35)
+            _attach_gltf_output(nt, thickness=0.50 * MM, iridescence=0.12)
 
         elif slot == "DarkMatte":
             # 纯黑内衬遮光体：ShaderNodeBackground 触发 KHR_materials_unlit

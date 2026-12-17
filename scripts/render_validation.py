@@ -65,7 +65,7 @@ def _configure_render_device(scene) -> None:
     scene.cycles.device = "CPU"
 
 
-def render_validation_views(samples: int = 64):
+def render_validation_views(samples: int = 64, *, shots: set[str] | None = None):
     scene = bpy.context.scene
     _configure_render_device(scene)
     orig_cam = scene.camera
@@ -108,6 +108,8 @@ def render_validation_views(samples: int = 64):
     def render_shot(filename: str, res: tuple, loc: tuple, target: tuple, lens: float = 85.0,
                     show_w: bool = True, show_b: bool = True, show_floor: bool = True,
                     bot_fill: bool = False, up_hint: tuple = None, dark_bg: bool = False):
+        if shots is not None and filename not in shots:
+            return
         col_w.hide_render = not show_w
         col_b.hide_render = not show_b
         if floor:
@@ -139,6 +141,22 @@ def render_validation_views(samples: int = 64):
             (ox - 0.036, -0.072, -0.002), (ox + 0.001, -0.0068, 0.0245),
             lens=72.0, show_w=sw, show_b=sb, show_floor=False, bot_fill=True,
             up_hint=(-0.48, 0.20, 0.85),
+        )
+        # 正视核对内环与镜筒比例，斜视检查三片镜组的遮挡和视差。
+        render_shot(
+            f"{variant}_camera_front_macro.png", (900, 675),
+            (ox + 0.00125, +0.060, 0.08795), (ox + 0.00125, +0.0068, 0.08795),
+            lens=90.0, show_w=sw, show_b=sb, show_floor=False, bot_fill=False,
+        )
+        render_shot(
+            f"{variant}_camera_macro.png", (900, 675),
+            (ox + 0.026, +0.056, 0.095), (ox + 0.00125, +0.0068, 0.08795),
+            lens=90.0, show_w=sw, show_b=sb, show_floor=False, bot_fill=False,
+        )
+        render_shot(
+            f"{variant}_camera_side_macro.png", (900, 675),
+            (ox - 0.045, +0.036, 0.093), (ox + 0.00125, +0.0068, 0.08795),
+            lens=90.0, show_w=sw, show_b=sb, show_floor=False, bot_fill=False,
         )
 
     # Low-angle dual rear bottom closeup verifying flush conformal U-bay & smooth 3.5mm arch
@@ -325,6 +343,20 @@ def compose_all_sheets():
         cell_w=460,
         cell_h=380,
         title="BBK i518 v3 Bottom Charging, Conformal 3.5mm Arch & Midframe Notches",
+    )
+
+    build_comparison_sheet(
+        [
+            ("REF White Camera (details/9.jpg)", str(DET_DIR / "9.jpg"), 0),
+            ("RENDER White Camera Oblique Macro", str(VAL_DIR / "white_camera_macro.png"), 0),
+            ("REF Black Camera (black/2.webp)", str(REF_DIR / "black" / "2.webp"), 0),
+            ("RENDER Black Camera Oblique Macro", str(VAL_DIR / "black_camera_macro.png"), 0),
+        ],
+        cols=4,
+        out_name="compare_camera_macro.png",
+        cell_w=460,
+        cell_h=450,
+        title="BBK i518 Rear Camera Protrusion, Cover Glass & Deep Lens Stack Validation",
     )
 
     build_comparison_sheet(
