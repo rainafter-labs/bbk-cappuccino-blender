@@ -243,5 +243,5 @@ def get_git_commit() -> str:
             stderr=subprocess.DEVNULL,
         )
         return out.strip()
-    except Exception:
+    except (OSError, subprocess.CalledProcessError):
         return "unknown"

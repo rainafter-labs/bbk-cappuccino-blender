@@ -2,15 +2,13 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """按相同视角组织实机对照板与文档预览。"""
 
-from PIL import Image
-from PIL import ImageDraw
-from PIL import ImageFont
-from pathlib import Path
 import os
 import shutil
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
 
 from i518.paths import DOCS_ASSETS_DIR, FONT_DIR, REF_DIR, VAL_DIR
-
 
 DET_DIR = REF_DIR / "details"
 README_PREVIEW_IMAGES = [
@@ -38,8 +36,8 @@ def _load_font(size: int):
         if fp.exists():
             try:
                 return ImageFont.truetype(str(fp), size)
-            except Exception:
-                pass
+            except OSError as exc:
+                print(f"Cannot load font {fp}: {exc}")
     return ImageFont.load_default()
 
 
