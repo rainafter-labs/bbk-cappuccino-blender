@@ -2,16 +2,15 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """固定机位的 Cycles 渲染。"""
 
-from mathutils import Matrix
-from mathutils import Vector
 import bpy
-import os
+from mathutils import Matrix, Vector
 
+from i518.cycles import configure_sampling, select_device
 from i518.paths import VAL_DIR
 
 
-def _aim_camera(cam_obj, loc: tuple, target: tuple, lens: float = 85.0, up_hint: tuple = None):
-    """Orient camera with explicit orthonormal basis and optional rolled up_hint for diagonal macro framing."""
+def _aim_camera(cam_obj, loc: tuple, target: tuple, lens: float = 85.0, up_hint: tuple | None = None):
+    """用观察方向和画面上方向构造正交基，斜拍时可单独控制相机滚转角。"""
     cam_obj.location = Vector(loc)
     cam_obj.data.lens = lens
     fwd = (Vector(target) - cam_obj.location).normalized()
@@ -25,42 +24,17 @@ def _aim_camera(cam_obj, loc: tuple, target: tuple, lens: float = 85.0, up_hint:
     cam_obj.rotation_euler = rot_mat.to_euler()
 
 
-def _configure_render_device(scene) -> None:
-    """根据运行环境选择可用的 Cycles 计算设备（无兼容 GPU 或设了 CUDA_VISIBLE_DEVICES="" 时自动切回 CPU）。"""
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    if os.environ.get("CUDA_VISIBLE_DEVICES", None) == "":
-        scene.cycles.device = "CPU"
-        return
-    for dev_type in ("OPTIX", "CUDA", "NONE"):
-        try:
-            prefs.compute_device_type = dev_type
-            prefs.get_devices()
-            if any(d.type != "CPU" for d in prefs.devices):
-                for d in prefs.devices:
-                    d.use = True
-                scene.cycles.device = "GPU"
-                return
-        except Exception:
-            continue
-    scene.cycles.device = "CPU"
-
 
 def render_validation_views(samples: int = 64, *, shots: set[str] | None = None):
     scene = bpy.context.scene
-    _configure_render_device(scene)
+    select_device(scene, ("OPTIX", "CUDA"))
     orig_cam = scene.camera
     orig_rx = scene.render.resolution_x
     orig_ry = scene.render.resolution_y
     orig_samples = scene.cycles.samples
     orig_denoise = scene.cycles.use_denoising
 
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples = samples
-    scene.cycles.use_denoising = True
-    try:
-        scene.cycles.denoiser = "OPENIMAGEDENOISE"
-    except Exception:
-        pass
+    configure_sampling(scene, samples)
     scene.render.image_settings.file_format = "PNG"
 
     cam_data = bpy.data.cameras.new("_ValCam")
@@ -87,7 +61,7 @@ def render_validation_views(samples: int = 64, *, shots: set[str] | None = None)
 
     def render_shot(filename: str, res: tuple, loc: tuple, target: tuple, lens: float = 85.0,
                     show_w: bool = True, show_b: bool = True, show_floor: bool = True,
-                    bot_fill: bool = False, up_hint: tuple = None, dark_bg: bool = False):
+                    bot_fill: bool = False, up_hint: tuple | None = None, dark_bg: bool = False):
         if shots is not None and filename not in shots:
             return
         col_w.hide_render = not show_w
@@ -109,18 +83,24 @@ def render_validation_views(samples: int = 64, *, shots: set[str] | None = None)
             bg_node.inputs["Color"].default_value = orig_bg_col
             bg_node.inputs["Strength"].default_value = orig_bg_str
 
-    # Orthographic / studio single colorway shots
+    # 单机固定视角，白色和黑色共用机位参数。
     for variant, ox, sw, sb in [("white", 0.0, True, False), ("black", 0.068, False, True)]:
         render_shot(f"{variant}_front.png", (760, 1080), (ox, -0.31, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
         render_shot(f"{variant}_back.png", (760, 1080), (ox, +0.31, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
         render_shot(f"{variant}_right.png", (620, 1080), (ox + 0.30, 0.0, 0.0565), (ox, 0.0, 0.0565), 85.0, sw, sb, True, False)
         render_shot(f"{variant}_bottom.png", (960, 680), (ox, +0.010, -0.118), (ox, 0.000, 0.0), 100.0, sw, sb, False, True)
-        # Oblique keypad + unified softkey crystal cap macro matching details/8.jpg!
+        # 保留底排功能符号和左右两列，避免微距镜头只拍到键盘中央。
         render_shot(
             f"{variant}_keypad_macro.png", (900, 675),
-            (ox - 0.036, -0.072, -0.002), (ox + 0.001, -0.0068, 0.0245),
-            lens=72.0, show_w=sw, show_b=sb, show_floor=False, bot_fill=True,
-            up_hint=(-0.48, 0.20, 0.85),
+            (ox - 0.023, -0.133, 0.005), (ox, -0.0068, 0.022),
+            lens=70.0, show_w=sw, show_b=sb, show_floor=False,
+            up_hint=(0.43, 0, 0.90),
+        )
+        # 机身 +Z 在画面中指向右侧，可直接检查字距、SRS 负空间和微型副标。
+        render_shot(
+            f"{variant}_back_print.png", (1200, 360),
+            (ox, 0.087, 0.0617), (ox, 0.0068, 0.0617),
+            lens=100.0, show_w=sw, show_b=sb, show_floor=False, up_hint=(1, 0, 0),
         )
         # 正视核对内环与镜筒比例，斜视检查三片镜组的遮挡和视差。
         render_shot(
@@ -139,21 +119,21 @@ def render_validation_views(samples: int = 64, *, shots: set[str] | None = None)
             lens=90.0, show_w=sw, show_b=sb, show_floor=False, bot_fill=False,
         )
 
-    # Low-angle dual rear bottom closeup verifying flush conformal U-bay & smooth 3.5mm arch
+    # 低角度观察底板接缝和耳机孔拱起，检查是否有意外台阶。
     render_shot(
         "dual_back_bottom_check.png", (1200, 720),
         (0.034, +0.105, +0.014), (0.034, +0.003, +0.008),
         lens=85.0, show_w=True, show_b=True, show_floor=True, bot_fill=True,
     )
 
-    # White left (-X) dark-backdrop side profile matching details/3.jpg!
+    # 深色背景便于与细节图 3 对齐外轮廓。
     render_shot(
         "white_left_profile.png", (760, 1080),
         (-0.30, 0.0, 0.0565), (0.0, 0.0, 0.0565),
         lens=85.0, show_w=True, show_b=False, show_floor=False, bot_fill=False, dark_bg=True,
     )
 
-    # Detail angle shots for White matching details/4.jpg, 5.jpg, 9.jpg!
+    # 白色机型的斜视图对应细节图 4、5 和 9。
     render_shot(
         "white_screen_angle.png", (900, 675),
         (-0.095, -0.155, -0.025), (0.000, 0.0, 0.056),
@@ -162,22 +142,22 @@ def render_validation_views(samples: int = 64, *, shots: set[str] | None = None)
     )
     render_shot(
         "white_bottom_front34.png", (840, 630),
-        (-0.055, -0.055, -0.072), (0.001, 0.0, 0.012),
+        (-0.043, -0.056, -0.088), (0.0, 0.0, 0.008),
         lens=75.0, show_w=True, show_b=False, show_floor=False, bot_fill=True,
-        up_hint=(-0.18, 0.25, 0.95),
+        up_hint=(-0.14, 0.45, 0.95),
     )
     render_shot(
         "white_back_bottom34.png", (900, 675),
-        (-0.095, +0.165, -0.095), (0.000, +0.002, 0.050),
+        (-0.055, +0.091, -0.088), (0.000, +0.002, 0.012),
         lens=78.0, show_w=True, show_b=False, show_floor=False, bot_fill=True,
-        up_hint=(0.48, 0.12, 0.87),
+        up_hint=(0.28, 0.12, 0.87),
     )
 
-    # Dual hero 3/4 renders (front & back)
+    # 双机正面与背面展示。
     render_shot("hero_dual_front.png", (1200, 900), (0.145, -0.29, 0.110), (0.034, 0.0, 0.056), 85.0, True, True, True, False)
     render_shot("hero_dual_back.png", (1200, 900), (-0.075, +0.29, 0.110), (0.034, 0.0, 0.056), 85.0, True, True, True, False)
 
-    # Restore scene state
+    # 恢复原始摄影棚配置，避免下次渲染继承验证机位。
     col_w.hide_render = False
     col_b.hide_render = False
     if floor:
