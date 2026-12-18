@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 IceTeacher
 # SPDX-License-Identifier: GPL-2.0-or-later
 """导出桌面端使用的 GLB 与资源清单。"""

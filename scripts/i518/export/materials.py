@@ -75,7 +75,11 @@ def rebuild_variant_materials(variant: str, args: argparse.Namespace, tmp_dir: P
         if ob.type != "MESH" or not ob.data.materials:
             continue
         mat = ob.data.materials[0]
-        if mat and not mat.name.endswith("_AcousticMesh") and any(n.type == "TEX_NOISE" for n in mat.node_tree.nodes):
+        if (
+            mat
+            and not mat.name.endswith("_AcousticMesh")
+            and any(n.type == "TEX_NOISE" for n in mat.node_tree.nodes)
+        ):
             noise_objects.append(ob)
             if mat.name not in noise_mats:
                 noise_mats[mat.name] = _bake_tileable_noise_roughness(mat, tmp_dir, args.noise_size)
@@ -91,9 +95,7 @@ def rebuild_variant_materials(variant: str, args: argparse.Namespace, tmp_dir: P
         if any(n.type == "MIX" for n in mat.node_tree.nodes) and any(
             n.type == "TEX_IMAGE" for n in mat.node_tree.nodes
         ):
-            graphic_baked[mat.name] = _bake_graphic_overlay_textures(
-                variant, mat, tmp_dir, args.ao_size
-            )
+            graphic_baked[mat.name] = _bake_graphic_overlay_textures(variant, mat, tmp_dir, args.ao_size)
 
     # 3. 烘焙 AcousticMesh 的 BaseColor + Normal
     acoustic_mat = bpy.data.materials[f"{prefix}AcousticMesh"]

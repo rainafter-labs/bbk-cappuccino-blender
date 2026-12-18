@@ -39,10 +39,19 @@ def build_bottom_ports(prefix: str, col, mats: dict) -> list:
     objs = []
 
     # 底板与背壳使用相同采样密度。只缩小切割轮廓，避免接缝处出现高度差。
-    ob_plate = create_mesh_obj(f"{prefix}_BottomPortPlate", make_back_shell_master_bm(), col, mat=mats["body"], sharp_deg=45.0, weighted_normal=False)
+    ob_plate = create_mesh_obj(
+        f"{prefix}_BottomPortPlate",
+        make_back_shell_master_bm(),
+        col,
+        mat=mats["body"],
+        sharp_deg=45.0,
+        weighted_normal=False,
+    )
     ubay_inner = create_mesh_obj(
         "_tmp_ubay_inner",
-        make_ubay_volume_bm(UBAY_HW_INNER, Y_BACK_BASE - 0.50 * MM, UBAY_Y_BACK_INNER, UBAY_R_INNER, -1.0 * MM, 3.60 * MM),
+        make_ubay_volume_bm(
+            UBAY_HW_INNER, Y_BACK_BASE - 0.50 * MM, UBAY_Y_BACK_INNER, UBAY_R_INNER, -1.0 * MM, 3.60 * MM
+        ),
         col,
         weighted_normal=False,
     )
@@ -54,10 +63,42 @@ def build_bottom_ports(prefix: str, col, mats: dict) -> list:
 
     # 先合并拱起再切孔，否则插座内壁会残留封口面。
     cut_ops = [
-        ("DIFFERENCE", create_mesh_obj("_tmp_mic", make_prism_z_bm(circle_2d(MIC_X, MIC_Y, MIC_D * 0.5, 24), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
-        ("DIFFERENCE", create_mesh_obj("_tmp_usb", make_prism_z_bm(micro_usb_2d(USB_X, USB_Y, USB_W, USB_H), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
-        ("DIFFERENCE", create_mesh_obj("_tmp_jack", make_prism_z_bm(circle_2d(JACK_X, JACK_Y, JACK_OD * 0.5, 44), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
-        ("DIFFERENCE", create_mesh_obj("_tmp_lan", make_prism_z_bm(pill_2d(LAN_X, LAN_Y, LAN_W, LAN_H, 0.0, 8), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
+        (
+            "DIFFERENCE",
+            create_mesh_obj(
+                "_tmp_mic",
+                make_prism_z_bm(circle_2d(MIC_X, MIC_Y, MIC_D * 0.5, 24), -0.8 * MM, 3.5 * MM),
+                col,
+                weighted_normal=False,
+            ),
+        ),
+        (
+            "DIFFERENCE",
+            create_mesh_obj(
+                "_tmp_usb",
+                make_prism_z_bm(micro_usb_2d(USB_X, USB_Y, USB_W, USB_H), -0.8 * MM, 3.5 * MM),
+                col,
+                weighted_normal=False,
+            ),
+        ),
+        (
+            "DIFFERENCE",
+            create_mesh_obj(
+                "_tmp_jack",
+                make_prism_z_bm(circle_2d(JACK_X, JACK_Y, JACK_OD * 0.5, 44), -0.8 * MM, 3.5 * MM),
+                col,
+                weighted_normal=False,
+            ),
+        ),
+        (
+            "DIFFERENCE",
+            create_mesh_obj(
+                "_tmp_lan",
+                make_prism_z_bm(pill_2d(LAN_X, LAN_Y, LAN_W, LAN_H, 0.0, 8), -0.8 * MM, 3.5 * MM),
+                col,
+                weighted_normal=False,
+            ),
+        ),
     ]
     apply_boolean_ops(ob_plate, cut_ops, solver="EXACT")
     finish_mesh(ob_plate, sharp_deg=45.0, weighted_normal=True)
@@ -74,20 +115,38 @@ def build_bottom_ports(prefix: str, col, mats: dict) -> list:
         objs.append(create_mesh_obj(f"{prefix}_{name}", bm, col, mat=mats["cavity_black"]))
 
     # 插座卷边绕至内壁，形成随观察角度而变化的窄亮边。
-    usb = _sleeve(_usb_contour, [
-        (0.03, 2.32), (0.03, 0.27), (0.07, 0.19), (0.14, 0.16),
-        (0.24, 0.16), (0.30, 0.22), (0.34, 0.32), (0.34, 2.32),
-    ])
+    usb = _sleeve(
+        _usb_contour,
+        [
+            (0.03, 2.32),
+            (0.03, 0.27),
+            (0.07, 0.19),
+            (0.14, 0.16),
+            (0.24, 0.16),
+            (0.30, 0.22),
+            (0.34, 0.32),
+            (0.34, 2.32),
+        ],
+    )
     objs.append(create_mesh_obj(f"{prefix}_MicroUSB_Shell", usb, col, mat=mats["dark_gunmetal"]))
     tongue = rounded_rect_2d(USB_X, USB_Y + 0.19 * MM, 4.83 * MM, 0.59 * MM, 0.13 * MM, 4)
     tongue_mesh = make_prism_z_bm(tongue, 0.94 * MM, 2.14 * MM, bevel_bot=0.075 * MM)
     objs.append(create_mesh_obj(f"{prefix}_MicroUSB_Tongue", tongue_mesh, col, mat=mats["cavity_black"]))
 
     wall = (JACK_OD - JACK_ID) / (2 * MM)
-    jack = _sleeve(_jack_contour, [
-        (0.025, 2.32), (0.025, 0.22), (0.07, 0.13), (0.16, 0.085),
-        (0.33, 0.085), (0.44, 0.12), (wall, 0.46), (wall, 2.32),
-    ])
+    jack = _sleeve(
+        _jack_contour,
+        [
+            (0.025, 2.32),
+            (0.025, 0.22),
+            (0.07, 0.13),
+            (0.16, 0.085),
+            (0.33, 0.085),
+            (0.44, 0.12),
+            (wall, 0.46),
+            (wall, 2.32),
+        ],
+    )
     objs.append(create_mesh_obj(f"{prefix}_AudioJack_Ring", jack, col, mat=mats["dark_gloss"]))
     return objs
 
@@ -103,13 +162,10 @@ def _jack_contour(inset):
 def _sleeve(contour, profile):
     """沿截面连接外壁、端面和内壁。每项为向内偏移和距机底深度，单位毫米。"""
     bm = bmesh.new()
-    rings = [
-        [bm.verts.new((x, y, z * MM)) for x, y in contour(inset)]
-        for inset, z in profile
-    ]
+    rings = [[bm.verts.new((x, y, z * MM)) for x, y in contour(inset)] for inset, z in profile]
     for outer, inner in zip(rings, rings[1:] + rings[:1]):
         for i in range(len(outer)):
-            bm.faces.new((outer[i-1], outer[i], inner[i], inner[i-1]))
+            bm.faces.new((outer[i - 1], outer[i], inner[i], inner[i - 1]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return bm
 

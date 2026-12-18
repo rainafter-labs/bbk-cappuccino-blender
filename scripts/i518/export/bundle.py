@@ -45,10 +45,7 @@ def _read_accessor_vec(gltf: dict, bin_blob: bytes, accessor_idx: int) -> list[t
     comp_count = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[acc["type"]]
     stride = bv.get("byteStride") or (comp_count * 4)
     fmt = "<" + ("f" * comp_count)
-    return [
-        struct.unpack_from(fmt, bin_blob, base_off + i * stride)
-        for i in range(acc["count"])
-    ]
+    return [struct.unpack_from(fmt, bin_blob, base_off + i * stride) for i in range(acc["count"])]
 
 
 def inspect_glb_metadata(glb_path: Path) -> tuple[bool, list[dict]]:

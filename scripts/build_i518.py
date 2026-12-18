@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 IceTeacher
 # SPDX-License-Identifier: GPL-2.0-or-later
 """后台构建两款 i518 并打包纹理。"""

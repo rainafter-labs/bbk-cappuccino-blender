@@ -21,6 +21,8 @@ README_PREVIEW_IMAGES = [
     "white_bottom.png",
     "dual_back_bottom_check.png",
 ]
+
+
 def _fit_panel(img: Image.Image, target_w: int, target_h: int, bg=(24, 25, 28)) -> Image.Image:
     im = img.convert("RGB")
     scale = min(target_w / im.width, target_h / im.height)
@@ -41,7 +43,9 @@ def _load_font(size: int):
     return ImageFont.load_default()
 
 
-def build_comparison_sheet(panels: list, cols: int, out_name: str, cell_w: int = 520, cell_h: int = 680, title: str = ""):
+def build_comparison_sheet(
+    panels: list, cols: int, out_name: str, cell_w: int = 520, cell_h: int = 680, title: str = ""
+):
     """等比缩放照片与渲染结果，保留图注。"""
     missing = [p for _, p, _ in panels if not Path(p).exists()]
     if missing:

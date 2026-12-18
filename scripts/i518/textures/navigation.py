@@ -52,8 +52,10 @@ def generate_nav_textures():
     width, height = SOFT_KEY_W / MM, SOFT_KEY_H / MM
     for variant, ink in INK.items():
         white = variant == "White"
-        colors = {"L": (0.02, 0.46, 0.23) if white else (0.11, 0.76, 0.31),
-                  "R": (0.66, 0.10, 0.07) if white else (0.95, 0.32, 0.16)}
+        colors = {
+            "L": (0.02, 0.46, 0.23) if white else (0.11, 0.76, 0.31),
+            "R": (0.66, 0.10, 0.07) if white else (0.95, 0.32, 0.16),
+        }
         for side, color in colors.items():
             surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, round(width * ppm), round(height * ppm))
             ctx = cairo.Context(surf)

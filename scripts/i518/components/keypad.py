@@ -44,9 +44,14 @@ def build_keypad_pair(prefix: str, col, base_mat, cap_mat) -> list:
             # 底座略窄于键帽，避免从弧面边缘露出底色。
             ins = 0.05 * MM
             pts_b = custom_corner_rect_2d(
-                x0 + ins, x1 - ins, z0 + ins, z1 - ins,
-                max(0.20 * MM, r_tl - ins), max(0.20 * MM, r_tr - ins),
-                max(0.20 * MM, r_bl - ins), max(0.20 * MM, r_br - ins),
+                x0 + ins,
+                x1 - ins,
+                z0 + ins,
+                z1 - ins,
+                max(0.20 * MM, r_tl - ins),
+                max(0.20 * MM, r_tr - ins),
+                max(0.20 * MM, r_bl - ins),
+                max(0.20 * MM, r_br - ins),
             )
             nb = len(pts_b)
             vb_b = [bm_base.verts.new((px, -6.28 * MM, pz)) for px, pz in pts_b]
@@ -63,22 +68,38 @@ def build_keypad_pair(prefix: str, col, base_mat, cap_mat) -> list:
             append_pillowed_dome(bm_cap, pts_c, kx, kz, -6.68 * MM, -6.92 * MM, -7.18 * MM)
 
     bmesh.ops.recalc_face_normals(bm_base, faces=bm_base.faces)
-    ob_base = create_mesh_obj(f"{prefix}_NumericKeys_Base", bm_base, col, mat=base_mat, sharp_deg=42.0, weighted_normal=False)
+    ob_base = create_mesh_obj(
+        f"{prefix}_NumericKeys_Base", bm_base, col, mat=base_mat, sharp_deg=42.0, weighted_normal=False
+    )
 
     bmesh.ops.recalc_face_normals(bm_cap, faces=bm_cap.faces)
-    ob_cap = create_mesh_obj(f"{prefix}_NumericKeys_CrystalCap", bm_cap, col, mat=cap_mat, sharp_deg=65.0, weighted_normal=False)
+    ob_cap = create_mesh_obj(
+        f"{prefix}_NumericKeys_CrystalCap", bm_cap, col, mat=cap_mat, sharp_deg=65.0, weighted_normal=False
+    )
 
     # 分隔条会同时穿过底座和键帽，两层都要留槽。
     for idx_t, (target_ob, y_min_b) in enumerate([(ob_cap, -7.40 * MM), (ob_base, -6.72 * MM)]):
         bar_cuts = [
-            ("DIFFERENCE", create_mesh_obj(f"_tmp_kbar_{idx_t}_{i}", make_prism_y_bm(pill_2d(0.0, bz, KP_BAR_W + 0.08 * MM, 0.88 * MM, 0.0, 8), y_min_b, -6.20 * MM), col, weighted_normal=False))
+            (
+                "DIFFERENCE",
+                create_mesh_obj(
+                    f"_tmp_kbar_{idx_t}_{i}",
+                    make_prism_y_bm(
+                        pill_2d(0.0, bz, KP_BAR_W + 0.08 * MM, 0.88 * MM, 0.0, 8), y_min_b, -6.20 * MM
+                    ),
+                    col,
+                    weighted_normal=False,
+                ),
+            )
             for i, bz in enumerate(KP_BAR_ZS)
         ]
         apply_boolean_ops(target_ob, bar_cuts, solver="EXACT")
 
     # 先切槽再投影。否则布尔运算新增的面会带入切割体的 UV，字印会沿键缝拉伸。
     finish_mesh(ob_base, sharp_deg=42.0, weighted_normal=True)
-    project_planar_uv(ob_base, "-Y", -KP_W * 0.5, KP_W * 0.5, KP_CZ - KP_H * 0.5, KP_CZ + KP_H * 0.5, flip_x=False)
+    project_planar_uv(
+        ob_base, "-Y", -KP_W * 0.5, KP_W * 0.5, KP_CZ - KP_H * 0.5, KP_CZ + KP_H * 0.5, flip_x=False
+    )
 
     finish_mesh(ob_cap, sharp_deg=65.0, weighted_normal=True)
     ob_cap.visible_shadow = False
@@ -95,14 +116,30 @@ def build_controls(prefix, col, mats, is_black):
 
     # 分隔条与键槽共用高度，避免修改行距后相互重叠。
     for idx, bz in enumerate(KP_BAR_ZS, 1):
-        bm_bar = make_prism_y_bm(pill_2d(0.0, bz, KP_BAR_W, 0.80 * MM, 0.0, 8), -7.10 * MM, -6.00 * MM, bevel_front=0.16 * MM, segs=2)
-        objs.append(create_mesh_obj(f"{prefix}_KeypadBar_{idx}", bm_bar, col, mat=mats["accent"], sharp_deg=45.0))
+        bm_bar = make_prism_y_bm(
+            pill_2d(0.0, bz, KP_BAR_W, 0.80 * MM, 0.0, 8), -7.10 * MM, -6.00 * MM, bevel_front=0.16 * MM, segs=2
+        )
+        objs.append(
+            create_mesh_obj(f"{prefix}_KeypadBar_{idx}", bm_bar, col, mat=mats["accent"], sharp_deg=45.0)
+        )
 
     # 左右软键的饰条由外向内延伸，内侧保留相连的透明键帽。
     bar_w_s = 3.98 * MM
-    bm_sb_l = make_prism_y_bm(pill_2d(-SOFT_X - SOFT_KEY_W * 0.5 + bar_w_s * 0.5, SOFT_CZ, bar_w_s, 0.80 * MM, 0.0, 8), -7.12 * MM, -6.00 * MM, bevel_front=0.16 * MM, segs=2)
+    bm_sb_l = make_prism_y_bm(
+        pill_2d(-SOFT_X - SOFT_KEY_W * 0.5 + bar_w_s * 0.5, SOFT_CZ, bar_w_s, 0.80 * MM, 0.0, 8),
+        -7.12 * MM,
+        -6.00 * MM,
+        bevel_front=0.16 * MM,
+        segs=2,
+    )
     objs.append(create_mesh_obj(f"{prefix}_SoftkeyBar_L", bm_sb_l, col, mat=mats["accent"], sharp_deg=45.0))
-    bm_sb_r = make_prism_y_bm(pill_2d(+SOFT_X + SOFT_KEY_W * 0.5 - bar_w_s * 0.5, SOFT_CZ, bar_w_s, 0.80 * MM, 0.0, 8), -7.12 * MM, -6.00 * MM, bevel_front=0.16 * MM, segs=2)
+    bm_sb_r = make_prism_y_bm(
+        pill_2d(+SOFT_X + SOFT_KEY_W * 0.5 - bar_w_s * 0.5, SOFT_CZ, bar_w_s, 0.80 * MM, 0.0, 8),
+        -7.12 * MM,
+        -6.00 * MM,
+        bevel_front=0.16 * MM,
+        segs=2,
+    )
     objs.append(create_mesh_obj(f"{prefix}_SoftkeyBar_R", bm_sb_r, col, mat=mats["accent"], sharp_deg=45.0))
 
     return objs

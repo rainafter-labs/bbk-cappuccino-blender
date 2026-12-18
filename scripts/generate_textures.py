@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 IceTeacher
 # SPDX-License-Identifier: GPL-2.0-or-later
 """重新绘制整套机身纹理。"""

@@ -72,12 +72,8 @@ def _bake_graphic_overlay_textures(
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     tex_node = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
 
-    rgba_mix = next(
-        n for n in nt.nodes if n.type == "MIX" and n.data_type == "RGBA"
-    )
-    float_mix = next(
-        n for n in nt.nodes if n.type == "MIX" and n.data_type == "FLOAT"
-    )
+    rgba_mix = next(n for n in nt.nodes if n.type == "MIX" and n.data_type == "RGBA")
+    float_mix = next(n for n in nt.nodes if n.type == "MIX" and n.data_type == "FLOAT")
 
     base_col_lin = np.array(rgba_mix.inputs[6].default_value[:3], dtype=np.float32)
     base_rough = float(float_mix.inputs[2].default_value)
@@ -116,9 +112,7 @@ def _bake_graphic_overlay_textures(
     return base_img, rough_img, metallic, coat_weight, coat_rough
 
 
-def _bake_tileable_noise_roughness(
-    mat: bpy.types.Material, tmp_dir: Path, noise_size: int
-) -> bpy.types.Image:
+def _bake_tileable_noise_roughness(mat: bpy.types.Material, tmp_dir: Path, noise_size: int) -> bpy.types.Image:
     """使用 Blender 4D 环面映射将程序化 Noise 粗糙度烘焙为严格无缝平铺 PNG（Non-Color）。"""
     nt = mat.node_tree
     noise = next(n for n in nt.nodes if n.type == "TEX_NOISE")
@@ -259,10 +253,9 @@ def _assign_physical_box_uv(obj: bpy.types.Object, tile_m: float = 0.025) -> Non
     me.update()
 
 
-def _project_acoustic_non_overlapping_uv(
-    spk_obj: bpy.types.Object, pin_obj: bpy.types.Object
-) -> None:
+def _project_acoustic_non_overlapping_uv(spk_obj: bpy.types.Object, pin_obj: bpy.types.Object) -> None:
     """为共用 AcousticMesh 材质的扬声器与听筒声学网投影紧凑且不重叠的 +Y 平面 UV。"""
+
     def _front_bounds(ob: bpy.types.Object) -> tuple[float, float, float, float]:
         me = ob.data
         bm = bmesh.new()

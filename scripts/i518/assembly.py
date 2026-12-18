@@ -32,7 +32,7 @@ from i518.studio import setup_studio_and_cameras
 
 
 def build_phone(variant: str, offset_x: float):
-    is_black = (variant == "Black")
+    is_black = variant == "Black"
     col_name = f"BBK_i518_{variant}"
     prefix = f"i518_{variant}"
     col = ensure_collection(col_name)
@@ -52,16 +52,30 @@ def build_phone(variant: str, offset_x: float):
     objs.append(build_back_c_ring(f"{prefix}_BackCamCRing", col, mats["accent"]))
     objs.extend(build_camera_module(prefix, col, mats))
 
-    bm_pin_m = make_prism_y_bm(circle_2d(PIN_CX, PIN_CZ, PIN_D * 0.48, 28), Y_BACK_BASE + 2.0 * MM, back_surface_y(PIN_CX, PIN_CZ) - 0.30 * MM)
-    objs.append(create_mesh_obj(f"{prefix}_BackPinMesh", bm_pin_m, col, mat=mats["acoustic_mesh"], sharp_deg=35.0))
-    bm_spk_m = make_prism_y_bm(pill_2d(SPK_CX, SPK_CZ, SPK_L - 0.08 * MM, SPK_W - 0.08 * MM, SPK_TILT_RAD, 12), Y_BACK_BASE + 2.0 * MM, back_surface_y(SPK_CX, SPK_CZ) - 0.30 * MM)
-    objs.append(create_mesh_obj(f"{prefix}_BackSpeakerMesh", bm_spk_m, col, mat=mats["acoustic_mesh"], sharp_deg=35.0))
+    bm_pin_m = make_prism_y_bm(
+        circle_2d(PIN_CX, PIN_CZ, PIN_D * 0.48, 28),
+        Y_BACK_BASE + 2.0 * MM,
+        back_surface_y(PIN_CX, PIN_CZ) - 0.30 * MM,
+    )
+    objs.append(
+        create_mesh_obj(f"{prefix}_BackPinMesh", bm_pin_m, col, mat=mats["acoustic_mesh"], sharp_deg=35.0)
+    )
+    bm_spk_m = make_prism_y_bm(
+        pill_2d(SPK_CX, SPK_CZ, SPK_L - 0.08 * MM, SPK_W - 0.08 * MM, SPK_TILT_RAD, 12),
+        Y_BACK_BASE + 2.0 * MM,
+        back_surface_y(SPK_CX, SPK_CZ) - 0.30 * MM,
+    )
+    objs.append(
+        create_mesh_obj(f"{prefix}_BackSpeakerMesh", bm_spk_m, col, mat=mats["acoustic_mesh"], sharp_deg=35.0)
+    )
 
     # 底板在背壳完成开槽后独立装配。
     objs.extend(build_bottom_ports(prefix, col, mats))
 
     # 内衬封住按键和接口背后的空腔，防止摄影棚的光线穿过整机。
-    bm_core = make_prism_y_bm(rounded_rect_2d(0.0, H * 0.5 + 1.0 * MM, 43.2 * MM, 106.5 * MM, 2.2 * MM, 10), -4.35 * MM, 2.60 * MM)
+    bm_core = make_prism_y_bm(
+        rounded_rect_2d(0.0, H * 0.5 + 1.0 * MM, 43.2 * MM, 106.5 * MM, 2.2 * MM, 10), -4.35 * MM, 2.60 * MM
+    )
     objs.append(create_mesh_obj(f"{prefix}_InnerChassis", bm_core, col, mat=mats["dark_matte"], sharp_deg=35.0))
 
     for ob in objs:

@@ -17,7 +17,9 @@ def make_revolved_y_bm(cx: float, cz: float, profile_ry: list, segs: int = 56) -
     bm = bmesh.new()
     rings = [
         [
-            bm.verts.new((cx + rad * math.cos(2 * math.pi * k / segs), yy, cz + rad * math.sin(2 * math.pi * k / segs)))
+            bm.verts.new(
+                (cx + rad * math.cos(2 * math.pi * k / segs), yy, cz + rad * math.sin(2 * math.pi * k / segs))
+            )
             for k in range(segs)
         ]
         for rad, yy in profile_ry
@@ -32,8 +34,16 @@ def make_revolved_y_bm(cx: float, cz: float, profile_ry: list, segs: int = 56) -
     return bm
 
 
-def make_convex_lens_y_bm(cx: float, cz: float, radius: float, y_back: float, y_edge: float, y_apex: float,
-                          segs: int = 48, dome_rings: int = 6) -> bmesh.types.BMesh:
+def make_convex_lens_y_bm(
+    cx: float,
+    cz: float,
+    radius: float,
+    y_back: float,
+    y_edge: float,
+    y_apex: float,
+    segs: int = 48,
+    dome_rings: int = 6,
+) -> bmesh.types.BMesh:
     """生成凸面朝向背壳外侧的平凸镜片。"""
     bm = bmesh.new()
     sag = y_apex - y_edge
@@ -43,18 +53,34 @@ def make_convex_lens_y_bm(cx: float, cz: float, radius: float, y_back: float, y_
 
     rings = []
     # 先生成背部平面边界和圆柱侧壁。
-    rings.append([
-        bm.verts.new((cx + radius * math.cos(2 * math.pi * k / segs), y_back, cz + radius * math.sin(2 * math.pi * k / segs)))
-        for k in range(segs)
-    ])
+    rings.append(
+        [
+            bm.verts.new(
+                (
+                    cx + radius * math.cos(2 * math.pi * k / segs),
+                    y_back,
+                    cz + radius * math.sin(2 * math.pi * k / segs),
+                )
+            )
+            for k in range(segs)
+        ]
+    )
     for step in range(dome_rings):
         frac = step / dome_rings
         rad = radius * math.cos(frac * math.pi * 0.45)
         yy = y_center + math.sqrt(max(0.0, r_sphere * r_sphere - rad * rad))
-        rings.append([
-            bm.verts.new((cx + rad * math.cos(2 * math.pi * k / segs), yy, cz + rad * math.sin(2 * math.pi * k / segs)))
-            for k in range(segs)
-        ])
+        rings.append(
+            [
+                bm.verts.new(
+                    (
+                        cx + rad * math.cos(2 * math.pi * k / segs),
+                        yy,
+                        cz + rad * math.sin(2 * math.pi * k / segs),
+                    )
+                )
+                for k in range(segs)
+            ]
+        )
 
     for p in range(len(rings) - 1):
         for k in range(segs):
@@ -205,7 +231,9 @@ def build_camera_module(prefix: str, col, mats: dict) -> list:
 
     # 传感器封装沉入镜筒内部，与背盖孔底留有间距。
     bm_sen_base = make_prism_y_bm(circle_2d(CAM_CX, CAM_CZ, 2.40 * MM, 48), 3.40 * MM, 3.78 * MM)
-    objs.append(create_mesh_obj(f"{prefix}_CamSensorBase", bm_sen_base, col, mat=mats["cavity_black"], sharp_deg=35.0))
+    objs.append(
+        create_mesh_obj(f"{prefix}_CamSensorBase", bm_sen_base, col, mat=mats["cavity_black"], sharp_deg=35.0)
+    )
 
     # 传感器和独立的红外截止滤光片。
     bm_sen = make_prism_y_bm(
@@ -239,7 +267,9 @@ def build_camera_module(prefix: str, col, mats: dict) -> list:
         bevel_back=0.04 * MM,
         segs=2,
     )
-    ob_cover = create_mesh_obj(f"{prefix}_CamLensGlass_Cover", bm_cover, col, mat=mats["cam_cover_glass"], sharp_deg=45.0)
+    ob_cover = create_mesh_obj(
+        f"{prefix}_CamLensGlass_Cover", bm_cover, col, mat=mats["cam_cover_glass"], sharp_deg=45.0
+    )
     ob_cover.visible_shadow = False
     objs.append(ob_cover)
 

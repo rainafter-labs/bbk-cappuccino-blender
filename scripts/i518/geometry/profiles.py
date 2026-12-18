@@ -40,8 +40,9 @@ def rounded_rect_2d(cx: float, cz: float, w: float, h: float, r: float, segs: in
     return pts
 
 
-def custom_corner_rect_2d(x0: float, x1: float, z0: float, z1: float,
-                          r_tl: float, r_tr: float, r_bl: float, r_br: float) -> list:
+def custom_corner_rect_2d(
+    x0: float, x1: float, z0: float, z1: float, r_tl: float, r_tr: float, r_bl: float, r_br: float
+) -> list:
     """为内外圆角不同的按键分别指定四角半径。"""
     pts = []
     specs = [
@@ -63,7 +64,10 @@ def custom_corner_rect_2d(x0: float, x1: float, z0: float, z1: float,
 
 
 def circle_2d(cx: float, cz: float, r: float, segs: int = 48) -> list:
-    return [(cx + r * math.cos(2 * math.pi * i / segs), cz + r * math.sin(2 * math.pi * i / segs)) for i in range(segs)]
+    return [
+        (cx + r * math.cos(2 * math.pi * i / segs), cz + r * math.sin(2 * math.pi * i / segs))
+        for i in range(segs)
+    ]
 
 
 def pill_2d(cx: float, cz: float, length: float, width: float, angle: float = 0.0, segs: int = 12) -> list:
@@ -90,10 +94,10 @@ def pill_2d(cx: float, cz: float, length: float, width: float, angle: float = 0.
 def micro_usb_2d(cx: float, cy: float, w: float, h: float) -> list:
     """插座背侧为圆角，朝向中框的两角以斜边收窄。切槽和套筒共用此轮廓。"""
     a, b = w / 2, h / 2
-    corners = [(-a, b), (-a, -0.16*b), (-0.69*a, -b),
-               (0.69*a, -b), (a, -0.16*b), (a, b)]
+    corners = [(-a, b), (-a, -0.16 * b), (-0.69 * a, -b), (0.69 * a, -b), (a, -0.16 * b), (a, b)]
     # 相邻轮廓的每个圆角取相同点数，套筒倒角才能对应连接，避免扭曲。
     points = []
+
     def tangent(x, y, other, trim):
         dx, dy = other[0] - x, other[1] - y
         scale = trim / math.hypot(dx, dy)
@@ -101,12 +105,11 @@ def micro_usb_2d(cx: float, cy: float, w: float, h: float) -> list:
 
     for i, (x, y) in enumerate(corners):
         trim = h * (0.365 if i in (0, 5) else 0.125)
-        px, py = tangent(x, y, corners[i-1], trim)
-        nx, ny = tangent(x, y, corners[(i+1) % len(corners)], trim)
+        px, py = tangent(x, y, corners[i - 1], trim)
+        nx, ny = tangent(x, y, corners[(i + 1) % len(corners)], trim)
         for j in range(6):
             t = j / 5
-            points.append((cx + x + (1-t)**2 * px + t*t * nx,
-                           cy + y + (1-t)**2 * py + t*t * ny))
+            points.append((cx + x + (1 - t) ** 2 * px + t * t * nx, cy + y + (1 - t) ** 2 * py + t * t * ny))
     return points
 
 
@@ -128,5 +131,5 @@ def back_surface_y(x: float, z: float) -> float:
     t = min(1, max(0, depth / span))
     # 椭圆截面在中框处接近竖直，进入背盖中央时切线变平。
     rise = math.sqrt(t * (2 - t))
-    crown = BACK_CROWN * (1 - (x / HALF_W)**2) * (1 - (dz / half_h)**2)
+    crown = BACK_CROWN * (1 - (x / HALF_W) ** 2) * (1 - (dz / half_h) ** 2)
     return Y_BACK_BASE + (Y_BACK_CREST - Y_BACK_BASE - BACK_CROWN + crown) * rise

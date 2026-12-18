@@ -66,9 +66,7 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     zip_path = (
-        resolve_path(args.zip_out)
-        if args.zip_out
-        else out_dir.parent / f"bbk-i518-web-{args.version}.zip"
+        resolve_path(args.zip_out) if args.zip_out else out_dir.parent / f"bbk-i518-web-{args.version}.zip"
     )
 
     source_commit = get_git_commit()
@@ -89,9 +87,7 @@ def main() -> None:
         export_glb(glb_path)
 
     uv_flip_y, textures_meta = inspect_glb_metadata(out_dir / "i518.glb")
-    manifest = build_manifest(
-        args.version, source_commit, blend_sha256, uv_flip_y, textures_meta
-    )
+    manifest = build_manifest(args.version, source_commit, blend_sha256, uv_flip_y, textures_meta)
     (out_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
@@ -112,10 +108,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--zip-out", default=None, help="Output zip archive path")
     parser.add_argument("--ao-size", type=int, default=2048, help="Crevice AO atlas resolution in pixels")
     parser.add_argument("--ao-samples", type=int, default=32, help="Cycles samples for crevice AO baking")
-    parser.add_argument("--acoustic-size", type=int, default=1024, help="Acoustic mesh bake resolution in pixels")
-    parser.add_argument("--noise-size", type=int, default=256, help="Tileable roughness noise resolution in pixels")
+    parser.add_argument(
+        "--acoustic-size", type=int, default=1024, help="Acoustic mesh bake resolution in pixels"
+    )
+    parser.add_argument(
+        "--noise-size", type=int, default=256, help="Tileable roughness noise resolution in pixels"
+    )
     parser.add_argument("--skip-ao", action="store_true", help="Skip crevice AO baking (debug only)")
-    parser.add_argument("--skip-zip", action="store_true", help="Skip creating release zip archive and SHA256SUMS")
+    parser.add_argument(
+        "--skip-zip", action="store_true", help="Skip creating release zip archive and SHA256SUMS"
+    )
     return parser.parse_args(argv)
 
 

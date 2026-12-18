@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """独立解析 GLB 与 PNG，在无 Blender 的环境下校验导出内容。"""
 
-from pathlib import Path
 import hashlib
 import json
 import struct
 import zlib
+from pathlib import Path
 
 
 def compute_sha256(path: Path) -> str:

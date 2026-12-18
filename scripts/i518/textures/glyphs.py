@@ -62,9 +62,7 @@ def _stroke(ctx, paths, width, height, weight, slant):
                 ctx.close_path()
                 continue
             x, y = map(float, point.split(","))
-            (ctx.line_to if i else ctx.move_to)(
-                width * x / 10 + slant * height * (1 - y / 10), height * y / 10
-            )
+            (ctx.line_to if i else ctx.move_to)(width * x / 10 + slant * height * (1 - y / 10), height * y / 10)
     ctx.stroke()
 
 
@@ -74,8 +72,7 @@ def draw_digit(ctx, digit):
     height = 2.02 if digit in "*#" else 1.54
     ctx.save()
     ctx.translate(-2.78 - width / 2, -height / 2 - 0.13)
-    _stroke(ctx, DIGITS[digit], width, height, 0.32 if digit != "#" else 0.37,
-            0.08 if digit in "*#" else 0.225)
+    _stroke(ctx, DIGITS[digit], width, height, 0.32 if digit != "#" else 0.37, 0.08 if digit in "*#" else 0.225)
     ctx.restore()
 
 

@@ -89,7 +89,9 @@ def finish_mesh(ob, sharp_deg: float = 38.0, weighted_normal: bool = True):
         wn.weight = 50
 
 
-def create_mesh_obj(name: str, bm: bmesh.types.BMesh, col, mat=None, sharp_deg: float = 38.0, weighted_normal: bool = True):
+def create_mesh_obj(
+    name: str, bm: bmesh.types.BMesh, col, mat=None, sharp_deg: float = 38.0, weighted_normal: bool = True
+):
     me = bpy.data.meshes.new(name + "_Mesh")
     bm.normal_update()
     bm.to_mesh(me)

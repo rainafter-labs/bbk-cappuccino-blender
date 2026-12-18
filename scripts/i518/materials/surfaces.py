@@ -16,9 +16,17 @@ def _load_image(filename: str, colorspace: str = "sRGB"):
     return img
 
 
-def _make_pbr_mat(name: str, base_color, metallic: float = 0.0, roughness: float = 0.2,
-                  coat: float = 0.0, coat_rough: float = 0.05, transmission: float = 0.0,
-                  ior: float = 1.5, noise_rough: float = 0.0) -> bpy.types.Material:
+def _make_pbr_mat(
+    name: str,
+    base_color,
+    metallic: float = 0.0,
+    roughness: float = 0.2,
+    coat: float = 0.0,
+    coat_rough: float = 0.05,
+    transmission: float = 0.0,
+    ior: float = 1.5,
+    noise_rough: float = 0.0,
+) -> bpy.types.Material:
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -46,9 +54,16 @@ def _make_pbr_mat(name: str, base_color, metallic: float = 0.0, roughness: float
     return mat
 
 
-def _make_graphic_overlay_mat(name: str, base_color, tex_file: str, metallic: float = 0.0,
-                              roughness: float = 0.14, coat: float = 0.9, coat_rough: float = 0.04,
-                              ink_roughness: float = 0.24) -> bpy.types.Material:
+def _make_graphic_overlay_mat(
+    name: str,
+    base_color,
+    tex_file: str,
+    metallic: float = 0.0,
+    roughness: float = 0.14,
+    coat: float = 0.9,
+    coat_rough: float = 0.04,
+    ink_roughness: float = 0.24,
+) -> bpy.types.Material:
     """用丝印透明度混合底色和油墨，同时保留塑料表面的物理属性。"""
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree

@@ -5,7 +5,9 @@
 import bmesh
 
 
-def make_prism_y_bm(pts_xz: list, y0: float, y1: float, bevel_front: float = 0.0, bevel_back: float = 0.0, segs: int = 2) -> bmesh.types.BMesh:
+def make_prism_y_bm(
+    pts_xz: list, y0: float, y1: float, bevel_front: float = 0.0, bevel_back: float = 0.0, segs: int = 2
+) -> bmesh.types.BMesh:
     """沿机身厚度方向拉伸闭合轮廓。"""
     bm = bmesh.new()
     n = len(pts_xz)
@@ -22,15 +24,33 @@ def make_prism_y_bm(pts_xz: list, y0: float, y1: float, bevel_front: float = 0.0
         bm.edges.ensure_lookup_table()
         if bevel_front > 0:
             edges_f = [e for e in bm.edges if all(abs(v.co.y - y0) < 1e-6 for v in e.verts)]
-            bmesh.ops.bevel(bm, geom=edges_f, offset=bevel_front, segments=segs, affect="EDGES", clamp_overlap=True, profile=0.5)
+            bmesh.ops.bevel(
+                bm,
+                geom=edges_f,
+                offset=bevel_front,
+                segments=segs,
+                affect="EDGES",
+                clamp_overlap=True,
+                profile=0.5,
+            )
         if bevel_back > 0:
             edges_b = [e for e in bm.edges if all(abs(v.co.y - y1) < 1e-6 for v in e.verts)]
-            bmesh.ops.bevel(bm, geom=edges_b, offset=bevel_back, segments=segs, affect="EDGES", clamp_overlap=True, profile=0.5)
+            bmesh.ops.bevel(
+                bm,
+                geom=edges_b,
+                offset=bevel_back,
+                segments=segs,
+                affect="EDGES",
+                clamp_overlap=True,
+                profile=0.5,
+            )
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return bm
 
 
-def make_prism_z_bm(pts_xy: list, z0: float, z1: float, bevel_bot: float = 0.0, segs: int = 2) -> bmesh.types.BMesh:
+def make_prism_z_bm(
+    pts_xy: list, z0: float, z1: float, bevel_bot: float = 0.0, segs: int = 2
+) -> bmesh.types.BMesh:
     """沿机身高度方向拉伸底部开孔轮廓。"""
     bm = bmesh.new()
     n = len(pts_xy)
@@ -45,12 +65,22 @@ def make_prism_z_bm(pts_xy: list, z0: float, z1: float, bevel_bot: float = 0.0, 
     if bevel_bot > 0:
         bm.edges.ensure_lookup_table()
         edges_b = [e for e in bm.edges if all(abs(v.co.z - z0) < 1e-6 for v in e.verts)]
-        bmesh.ops.bevel(bm, geom=edges_b, offset=bevel_bot, segments=segs, affect="EDGES", clamp_overlap=True, profile=0.5)
+        bmesh.ops.bevel(
+            bm, geom=edges_b, offset=bevel_bot, segments=segs, affect="EDGES", clamp_overlap=True, profile=0.5
+        )
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return bm
 
 
-def make_ring_y_bm(outer_xz: list, inner_xz: list, y0: float, y1: float, bevel_front: float = 0.0, bevel_back: float = 0.0, segs: int = 2) -> bmesh.types.BMesh:
+def make_ring_y_bm(
+    outer_xz: list,
+    inner_xz: list,
+    y0: float,
+    y1: float,
+    bevel_front: float = 0.0,
+    bevel_back: float = 0.0,
+    segs: int = 2,
+) -> bmesh.types.BMesh:
     """连接等点数的内外环，形成封闭边框。"""
     bm = bmesh.new()
     n = len(outer_xz)
@@ -69,16 +99,21 @@ def make_ring_y_bm(outer_xz: list, inner_xz: list, y0: float, y1: float, bevel_f
 
     if bevel_front > 0:
         edges_f = [e for e in bm.edges if all(abs(v.co.y - y0) < 1e-6 for v in e.verts)]
-        bmesh.ops.bevel(bm, geom=edges_f, offset=bevel_front, segments=segs, affect="EDGES", clamp_overlap=True, profile=0.5)
+        bmesh.ops.bevel(
+            bm, geom=edges_f, offset=bevel_front, segments=segs, affect="EDGES", clamp_overlap=True, profile=0.5
+        )
     if bevel_back > 0:
         edges_b = [e for e in bm.edges if all(abs(v.co.y - y1) < 1e-6 for v in e.verts)]
-        bmesh.ops.bevel(bm, geom=edges_b, offset=bevel_back, segments=segs, affect="EDGES", clamp_overlap=True, profile=0.5)
+        bmesh.ops.bevel(
+            bm, geom=edges_b, offset=bevel_back, segments=segs, affect="EDGES", clamp_overlap=True, profile=0.5
+        )
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return bm
 
 
-def append_pillowed_dome(bm: bmesh.types.BMesh, pts_xz: list, kx: float, kz: float,
-                         y_base: float, y_rim: float, y_apex: float) -> None:
+def append_pillowed_dome(
+    bm: bmesh.types.BMesh, pts_xz: list, kx: float, kz: float, y_base: float, y_rim: float, y_apex: float
+) -> None:
     """向正面逐圈抬升，构造透明键帽的连续凸面。"""
     n = len(pts_xz)
     dy = y_apex - y_rim
@@ -94,10 +129,7 @@ def append_pillowed_dome(bm: bmesh.types.BMesh, pts_xz: list, kx: float, kz: flo
     ]
     v_loops = []
     for scale_xy, yy in rings:
-        loop = [
-            bm.verts.new((kx + (px - kx) * scale_xy, yy, kz + (pz - kz) * scale_xy))
-            for px, pz in pts_xz
-        ]
+        loop = [bm.verts.new((kx + (px - kx) * scale_xy, yy, kz + (pz - kz) * scale_xy)) for px, pz in pts_xz]
         v_loops.append(loop)
 
     for r_i in range(len(v_loops) - 1):

@@ -112,7 +112,9 @@ def make_back_shell_master_bm(with_camera_boss: bool = False) -> bmesh.types.BMe
         for j in range(nz_in):
             if with_camera_boss and (cam_i0 <= i < cam_i1 and cam_j0 <= j < cam_j1):
                 continue
-            bm.faces.new([in_verts[(i, j)], in_verts[(i + 1, j)], in_verts[(i + 1, j + 1)], in_verts[(i, j + 1)]])
+            bm.faces.new(
+                [in_verts[(i, j)], in_verts[(i + 1, j)], in_verts[(i + 1, j + 1)], in_verts[(i, j + 1)]]
+            )
 
     if with_camera_boss:
         # 按周向收集窗口边缘的 68 个点，保持与内环相同的绕序。
@@ -142,10 +144,10 @@ def make_back_shell_master_bm(with_camera_boss: bool = False) -> bmesh.types.BMe
             (5.48 * MM, 0.495 * MM, None),
             (5.38 * MM, 0.502 * MM, None),
             (5.31 * MM, 0.470 * MM, None),
-            (r_open,    0.415 * MM, None),
-            (r_open,    None,       6.92 * MM),
-            (r_open,    None,       5.20 * MM),
-            (r_open,    None,       3.20 * MM),
+            (r_open, 0.415 * MM, None),
+            (r_open, None, 6.92 * MM),
+            (r_open, None, 5.20 * MM),
+            (r_open, None, 3.20 * MM),
         ]
 
         cam_loops = [perim]
@@ -235,8 +237,9 @@ def make_back_shell_master_bm(with_camera_boss: bool = False) -> bmesh.types.BMe
     return bm
 
 
-def make_ubay_volume_bm(hw: float, y_front: float, y_back: float, r_corner: float,
-                        z0: float, z1: float, segs: int = 12) -> bmesh.types.BMesh:
+def make_ubay_volume_bm(
+    hw: float, y_front: float, y_back: float, r_corner: float, z0: float, z1: float, segs: int = 12
+) -> bmesh.types.BMesh:
     """生成底板切割体，靠中框一侧用直角，背面两角取圆弧。"""
     pts_xy = [
         (-hw, y_front),
@@ -266,17 +269,65 @@ def build_back_cover_mesh(name: str, col, mat) -> bpy.types.Object:
 
     # 镜座已并入曲面，仅对独立开口执行布尔差。
     ops = [
-        ("DIFFERENCE", create_mesh_obj("_tmp_cring_cut", build_back_c_ring_geom(CAM_CRING_OD * 0.5 + 0.06 * MM, CAM_CRING_ID * 0.5 - 0.06 * MM, 1.30 * MM, 0.50 * MM), col, weighted_normal=False)),
-        ("DIFFERENCE", create_mesh_obj("_tmp_pin_cut", make_prism_y_bm(circle_2d(PIN_CX, PIN_CZ, PIN_D * 0.5, 28), Y_BACK_BASE + 2.0 * MM, Y_BACK_CREST + 2.0 * MM), col, weighted_normal=False)),
-        ("DIFFERENCE", create_mesh_obj("_tmp_spk_cut", make_prism_y_bm(pill_2d(SPK_CX, SPK_CZ, SPK_L, SPK_W, SPK_TILT_RAD, 12), Y_BACK_BASE + 2.0 * MM, Y_BACK_CREST + 2.0 * MM), col, weighted_normal=False)),
-        ("DIFFERENCE", create_mesh_obj("_tmp_ubay_cut", make_ubay_volume_bm(UBAY_HW_OUTER, Y_BACK_BASE - 1.0 * MM, UBAY_Y_BACK_OUTER, UBAY_R_OUTER, -1.0 * MM, 3.70 * MM), col, weighted_normal=False)),
+        (
+            "DIFFERENCE",
+            create_mesh_obj(
+                "_tmp_cring_cut",
+                build_back_c_ring_geom(
+                    CAM_CRING_OD * 0.5 + 0.06 * MM, CAM_CRING_ID * 0.5 - 0.06 * MM, 1.30 * MM, 0.50 * MM
+                ),
+                col,
+                weighted_normal=False,
+            ),
+        ),
+        (
+            "DIFFERENCE",
+            create_mesh_obj(
+                "_tmp_pin_cut",
+                make_prism_y_bm(
+                    circle_2d(PIN_CX, PIN_CZ, PIN_D * 0.5, 28), Y_BACK_BASE + 2.0 * MM, Y_BACK_CREST + 2.0 * MM
+                ),
+                col,
+                weighted_normal=False,
+            ),
+        ),
+        (
+            "DIFFERENCE",
+            create_mesh_obj(
+                "_tmp_spk_cut",
+                make_prism_y_bm(
+                    pill_2d(SPK_CX, SPK_CZ, SPK_L, SPK_W, SPK_TILT_RAD, 12),
+                    Y_BACK_BASE + 2.0 * MM,
+                    Y_BACK_CREST + 2.0 * MM,
+                ),
+                col,
+                weighted_normal=False,
+            ),
+        ),
+        (
+            "DIFFERENCE",
+            create_mesh_obj(
+                "_tmp_ubay_cut",
+                make_ubay_volume_bm(
+                    UBAY_HW_OUTER, Y_BACK_BASE - 1.0 * MM, UBAY_Y_BACK_OUTER, UBAY_R_OUTER, -1.0 * MM, 3.70 * MM
+                ),
+                col,
+                weighted_normal=False,
+            ),
+        ),
     ]
     apply_boolean_ops(ob, ops, solver="EXACT")
 
     # 防滑凸条与背壳合并，避免两层共面。
     y_grip_base = back_surface_y(GRIP_CX, GRIP_CZ) - 1.10 * MM
     y_grip_top = min(Y_BACK_CREST - 0.01 * MM, back_surface_y(GRIP_CX, GRIP_CZ) + 0.18 * MM)
-    bm_grip = make_prism_y_bm(pill_2d(GRIP_CX, GRIP_CZ, GRIP_W, GRIP_H, 0.0, 10), y_grip_base, y_grip_top, bevel_back=0.14 * MM, segs=2)
+    bm_grip = make_prism_y_bm(
+        pill_2d(GRIP_CX, GRIP_CZ, GRIP_W, GRIP_H, 0.0, 10),
+        y_grip_base,
+        y_grip_top,
+        bevel_back=0.14 * MM,
+        segs=2,
+    )
     ob_grip = create_mesh_obj("_tmp_grip_union", bm_grip, col, weighted_normal=False)
     apply_boolean_ops(ob, [("UNION", ob_grip)], solver="EXACT")
 

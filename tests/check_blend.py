@@ -28,8 +28,14 @@ def check_geometry(obj):
 
 def check_ports(variant):
     prefix = f"i518_{variant}_"
-    for part in ("BackCover", "BottomPortPlate", "MidFrameBand", "MicroUSB_Shell",
-                 "MicroUSB_Tongue", "AudioJack_Ring"):
+    for part in (
+        "BackCover",
+        "BottomPortPlate",
+        "MidFrameBand",
+        "MicroUSB_Shell",
+        "MicroUSB_Tongue",
+        "AudioJack_Ring",
+    ):
         check_geometry(bpy.data.objects[prefix + part])
 
     # 在成品上从外侧投射射线。即使每个零件单独都闭合，错位的中框仍可能堵住开口。

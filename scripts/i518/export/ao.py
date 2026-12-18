@@ -135,7 +135,7 @@ def _bake_crevice_ao_atlas(
     ao_macro.samples = 16
     ao_macro.inside = False
     ao_macro.only_local = False
-    ao_macro.inputs["Distance"].default_value = 0.006   # 6.0 mm 镜头/接口/大凹槽遮蔽
+    ao_macro.inputs["Distance"].default_value = 0.006  # 6.0 mm 镜头/接口/大凹槽遮蔽
 
     ao_min = ant.nodes.new("ShaderNodeMath")
     ao_min.operation = "MINIMUM"

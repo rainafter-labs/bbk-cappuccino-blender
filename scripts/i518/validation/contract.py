@@ -45,7 +45,7 @@ def verify_camera(gltf: dict, bin_blob: bytes, variant: str) -> None:
         if name.startswith(prefix) and "mesh" in node:
             prim = gltf["meshes"][node["mesh"]]["primitives"][0]
             points = read_accessor_vec(gltf, bin_blob, prim["attributes"]["POSITION"])
-            parts[name[len(prefix):]] = (points, gltf["materials"][prim["material"]])
+            parts[name[len(prefix) :]] = (points, gltf["materials"][prim["material"]])
 
     cover = parts["LensGlass_Cover"][0]
     xs, ys, _ = zip(*cover)
@@ -62,8 +62,15 @@ def verify_camera(gltf: dict, bin_blob: bytes, variant: str) -> None:
     # glTF 后盖朝 -Z。各镜片之间不能重叠，滤光片必须覆盖感光面。
     assert max(radii("IRFilter")) > max(radii("Sensor")), variant
     previous = -math.inf
-    for part in ("LensGlass_Cover", "LensGlass_Front", "LensGlass_Middle", "ApertureStop",
-                 "LensGlass_Rear", "IRFilter", "Sensor"):
+    for part in (
+        "LensGlass_Cover",
+        "LensGlass_Front",
+        "LensGlass_Middle",
+        "ApertureStop",
+        "LensGlass_Rear",
+        "IRFilter",
+        "Sensor",
+    ):
         depths = [p[2] for p in parts[part][0]]
         assert previous < min(depths), f"{variant} optical stack overlap at {part}"
         previous = max(depths)
@@ -74,7 +81,9 @@ def verify_camera(gltf: dict, bin_blob: bytes, variant: str) -> None:
     assert "KHR_materials_iridescence" not in parts["Sensor"][1].get("extensions", {})
 
 
-def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, blend_path: Path | None) -> None:
+def verify_export(
+    out_dir: Path, zip_path: Path | None, sums_path: Path | None, blend_path: Path | None
+) -> None:
     manifest_path = out_dir / "manifest.json"
     glb_path = out_dir / "i518.glb"
     assert manifest_path.exists(), f"Missing {manifest_path}"
@@ -86,8 +95,12 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
     # 1. Manifest 基本字段与溯源摘要校验
     assert manifest["manifestVersion"] == 1, f"Unexpected manifestVersion: {manifest['manifestVersion']}"
     assert manifest["device"] == "bbk-i518"
-    assert re.match(r"^\d+\.\d+\.\d+", manifest["assetVersion"]), f"Invalid assetVersion: {manifest['assetVersion']}"
-    assert re.match(r"^[0-9a-f]{40}$", manifest["sourceCommit"]), f"Invalid sourceCommit: {manifest['sourceCommit']}"
+    assert re.match(r"^\d+\.\d+\.\d+", manifest["assetVersion"]), (
+        f"Invalid assetVersion: {manifest['assetVersion']}"
+    )
+    assert re.match(r"^[0-9a-f]{40}$", manifest["sourceCommit"]), (
+        f"Invalid sourceCommit: {manifest['sourceCommit']}"
+    )
     if blend_path and blend_path.exists():
         expected_blend_sha = compute_sha256(blend_path)
         assert manifest["blendSha256"] == expected_blend_sha, "blendSha256 mismatch"
@@ -168,7 +181,9 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
             count_mesh_tris(gltf, nodes[node_idx_by_name[f"i518_{variant}_Key_{kid}_CrystalCap"]]["mesh"])
             for kid in EXPECTED_KEY_IDS
         )
-        assert base_tris == EXPECTED_KEY_BASE_TRIS, f"{variant} Base tris {base_tris} != {EXPECTED_KEY_BASE_TRIS}"
+        assert base_tris == EXPECTED_KEY_BASE_TRIS, (
+            f"{variant} Base tris {base_tris} != {EXPECTED_KEY_BASE_TRIS}"
+        )
         assert cap_tris == EXPECTED_KEY_CAP_TRIS, f"{variant} Cap tris {cap_tris} != {EXPECTED_KEY_CAP_TRIS}"
 
         variant_tris = sum(
@@ -176,7 +191,9 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
             for n in subtrees[variant]
             if "mesh" in nodes[node_idx_by_name[n]]
         )
-        assert variant_tris == EXPECTED_VARIANT_TRIS, f"{variant} total tris {variant_tris} != {EXPECTED_VARIANT_TRIS}"
+        assert variant_tris == EXPECTED_VARIANT_TRIS, (
+            f"{variant} total tris {variant_tris} != {EXPECTED_VARIANT_TRIS}"
+        )
 
     # 5. ScreenLCD UV 方向校验
     for variant in ("White", "Black"):
@@ -257,7 +274,9 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
         assert bezel_pbr.get("metallicFactor", 0.0) <= 1e-4, f"{variant} ScreenBezel must be non-metallic"
         assert bezel_pbr.get("roughnessFactor", 0.0) >= 0.70, f"{variant} ScreenBezel should be matte"
 
-        back_prim = gltf["meshes"][nodes[node_idx_by_name[f"i518_{variant}_BackCover"]]["mesh"]]["primitives"][0]
+        back_prim = gltf["meshes"][nodes[node_idx_by_name[f"i518_{variant}_BackCover"]]["mesh"]]["primitives"][
+            0
+        ]
         assert "TEXCOORD_0" in back_prim["attributes"] and "TEXCOORD_1" in back_prim["attributes"]
 
     glb_images = gltf.get("images", [])
@@ -306,7 +325,13 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
         assert min(gs) <= 113 or max(gs) >= 143, f"{norm_name} G channel appears flat: [{min(gs)}, {max(gs)}]"
 
     # 7. Bundle 目录合规与 zip / SHA256SUMS 校验
-    for req in ("LICENSE", "ATTRIBUTION.md", "LICENSES/GPL-2.0-or-later.txt", "LICENSES/CC-BY-SA-4.0.txt", "LICENSES/OFL-1.1.txt"):
+    for req in (
+        "LICENSE",
+        "ATTRIBUTION.md",
+        "LICENSES/GPL-2.0-or-later.txt",
+        "LICENSES/CC-BY-SA-4.0.txt",
+        "LICENSES/OFL-1.1.txt",
+    ):
         assert (out_dir / req).is_file(), f"Missing bundle file: {req}"
     attribution = (out_dir / "ATTRIBUTION.md").read_bytes()
     assert b"CC-BY-SA-4.0 OR GPL-2.0-or-later" in attribution

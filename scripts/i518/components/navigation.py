@@ -31,7 +31,7 @@ from i518.geometry.solids import append_pillowed_dome, make_prism_y_bm
 
 def build_unified_softkey_pair(prefix: str, side: str, cx: float, col, base_mat, cap_mat) -> list:
     """左右软键各为完整的一片，内外圆角不对称。"""
-    is_left = (side == "L")
+    is_left = side == "L"
     w, h = SOFT_KEY_W, SOFT_KEY_H
     x0, x1 = cx - w * 0.5, cx + w * 0.5
     z0, z1 = SOFT_CZ - h * 0.5, SOFT_CZ + h * 0.5
@@ -44,19 +44,28 @@ def build_unified_softkey_pair(prefix: str, side: str, cx: float, col, base_mat,
     # 底座承载短横线和通话图标。
     ins = 0.05 * MM
     pts_b = custom_corner_rect_2d(
-        x0 + ins, x1 - ins, z0 + ins, z1 - ins,
-        max(0.20 * MM, r_tl - ins), max(0.20 * MM, r_tr - ins),
-        max(0.20 * MM, r_bl - ins), max(0.20 * MM, r_br - ins),
+        x0 + ins,
+        x1 - ins,
+        z0 + ins,
+        z1 - ins,
+        max(0.20 * MM, r_tl - ins),
+        max(0.20 * MM, r_tr - ins),
+        max(0.20 * MM, r_bl - ins),
+        max(0.20 * MM, r_br - ins),
     )
     bm_base = make_prism_y_bm(pts_b, -6.66 * MM, -6.28 * MM)
-    ob_base = create_mesh_obj(f"{prefix}_Softkey{side}_Base", bm_base, col, mat=base_mat, sharp_deg=42.0, weighted_normal=False)
+    ob_base = create_mesh_obj(
+        f"{prefix}_Softkey{side}_Base", bm_base, col, mat=base_mat, sharp_deg=42.0, weighted_normal=False
+    )
 
     # 透明盖跨过上下两个触点，维持连续高光。
     pts_c = custom_corner_rect_2d(x0, x1, z0, z1, r_tl, r_tr, r_bl, r_br)
     bm_cap = bmesh.new()
     append_pillowed_dome(bm_cap, pts_c, cx, SOFT_CZ, -6.68 * MM, -6.94 * MM, -7.20 * MM)
     bmesh.ops.recalc_face_normals(bm_cap, faces=bm_cap.faces)
-    ob_cap = create_mesh_obj(f"{prefix}_Softkey{side}_CrystalCap", bm_cap, col, mat=cap_mat, sharp_deg=65.0, weighted_normal=False)
+    ob_cap = create_mesh_obj(
+        f"{prefix}_Softkey{side}_CrystalCap", bm_cap, col, mat=cap_mat, sharp_deg=65.0, weighted_normal=False
+    )
 
     # 饰条从外侧切入约六成，内侧仍须相连。
     slot_x_out = (x0 - 0.60 * MM) if is_left else (x1 + 0.60 * MM)
@@ -66,7 +75,12 @@ def build_unified_softkey_pair(prefix: str, side: str, cx: float, col, base_mat,
     slot_w = 0.88 * MM
 
     for target_ob, y_min_c in [(ob_cap, -7.40 * MM), (ob_base, -6.72 * MM)]:
-        c_slot = create_mesh_obj(f"_tmp_s_{side}_slot", make_prism_y_bm(pill_2d(slot_cx, SOFT_CZ, slot_len, slot_w, 0.0, 8), y_min_c, -6.20 * MM), col, weighted_normal=False)
+        c_slot = create_mesh_obj(
+            f"_tmp_s_{side}_slot",
+            make_prism_y_bm(pill_2d(slot_cx, SOFT_CZ, slot_len, slot_w, 0.0, 8), y_min_c, -6.20 * MM),
+            col,
+            weighted_normal=False,
+        )
         apply_boolean_ops(target_ob, [("DIFFERENCE", c_slot)], solver="EXACT")
 
     finish_mesh(ob_base, sharp_deg=42.0, weighted_normal=True)
@@ -88,10 +102,46 @@ def build_dpad_assembly(prefix: str, col, mats: dict, is_black: bool) -> list:
     r_i = (DPAD_RING_OD * 0.5 + 0.06 * MM) if is_black else (DPAD_RING_OD * 0.5 - 0.45 * MM)
     y_o_f = -6.78 * MM if is_black else -6.08 * MM
     y_o_b = -5.76 * MM
-    ring_f_o = [bm_out.verts.new((DPAD_CX + r_o * math.cos(2 * math.pi * k / segs), y_o_f, DPAD_CZ + r_o * math.sin(2 * math.pi * k / segs))) for k in range(segs)]
-    ring_f_i = [bm_out.verts.new((DPAD_CX + r_i * math.cos(2 * math.pi * k / segs), y_o_f, DPAD_CZ + r_i * math.sin(2 * math.pi * k / segs))) for k in range(segs)]
-    ring_b_o = [bm_out.verts.new((DPAD_CX + r_o * math.cos(2 * math.pi * k / segs), y_o_b, DPAD_CZ + r_o * math.sin(2 * math.pi * k / segs))) for k in range(segs)]
-    ring_b_i = [bm_out.verts.new((DPAD_CX + r_i * math.cos(2 * math.pi * k / segs), y_o_b, DPAD_CZ + r_i * math.sin(2 * math.pi * k / segs))) for k in range(segs)]
+    ring_f_o = [
+        bm_out.verts.new(
+            (
+                DPAD_CX + r_o * math.cos(2 * math.pi * k / segs),
+                y_o_f,
+                DPAD_CZ + r_o * math.sin(2 * math.pi * k / segs),
+            )
+        )
+        for k in range(segs)
+    ]
+    ring_f_i = [
+        bm_out.verts.new(
+            (
+                DPAD_CX + r_i * math.cos(2 * math.pi * k / segs),
+                y_o_f,
+                DPAD_CZ + r_i * math.sin(2 * math.pi * k / segs),
+            )
+        )
+        for k in range(segs)
+    ]
+    ring_b_o = [
+        bm_out.verts.new(
+            (
+                DPAD_CX + r_o * math.cos(2 * math.pi * k / segs),
+                y_o_b,
+                DPAD_CZ + r_o * math.sin(2 * math.pi * k / segs),
+            )
+        )
+        for k in range(segs)
+    ]
+    ring_b_i = [
+        bm_out.verts.new(
+            (
+                DPAD_CX + r_i * math.cos(2 * math.pi * k / segs),
+                y_o_b,
+                DPAD_CZ + r_i * math.sin(2 * math.pi * k / segs),
+            )
+        )
+        for k in range(segs)
+    ]
     for k in range(segs):
         k2 = (k + 1) % segs
         bm_out.faces.new([ring_f_i[k], ring_f_i[k2], ring_f_o[k2], ring_f_o[k]])
@@ -115,7 +165,19 @@ def build_dpad_assembly(prefix: str, col, mats: dict, is_black: bool) -> list:
         (ri_r + 0.04 * MM, -6.10 * MM),
         (ro_r - 0.04 * MM, -6.10 * MM),
     ]
-    rings_b = [[bm_db.verts.new((DPAD_CX + rad * math.cos(2 * math.pi * k / segs), yy, DPAD_CZ + rad * math.sin(2 * math.pi * k / segs))) for k in range(segs)] for rad, yy in prof_b]
+    rings_b = [
+        [
+            bm_db.verts.new(
+                (
+                    DPAD_CX + rad * math.cos(2 * math.pi * k / segs),
+                    yy,
+                    DPAD_CZ + rad * math.sin(2 * math.pi * k / segs),
+                )
+            )
+            for k in range(segs)
+        ]
+        for rad, yy in prof_b
+    ]
     for p in range(len(rings_b)):
         p2 = (p + 1) % len(rings_b)
         for k in range(segs):
@@ -144,14 +206,28 @@ def build_dpad_assembly(prefix: str, col, mats: dict, is_black: bool) -> list:
         (ro_r - 0.35 * MM, -6.75 * MM),
         (ro_r, -6.68 * MM),
     ]
-    rings_c = [[bm_dc.verts.new((DPAD_CX + rad * math.cos(2 * math.pi * k / segs), yy, DPAD_CZ + rad * math.sin(2 * math.pi * k / segs))) for k in range(segs)] for rad, yy in prof_c]
+    rings_c = [
+        [
+            bm_dc.verts.new(
+                (
+                    DPAD_CX + rad * math.cos(2 * math.pi * k / segs),
+                    yy,
+                    DPAD_CZ + rad * math.sin(2 * math.pi * k / segs),
+                )
+            )
+            for k in range(segs)
+        ]
+        for rad, yy in prof_c
+    ]
     for p in range(len(rings_c)):
         p2 = (p + 1) % len(rings_c)
         for k in range(segs):
             k2 = (k + 1) % segs
             bm_dc.faces.new([rings_c[p][k], rings_c[p][k2], rings_c[p2][k2], rings_c[p2][k]])
     bmesh.ops.recalc_face_normals(bm_dc, faces=bm_dc.faces)
-    ob_dc = create_mesh_obj(f"{prefix}_DpadRing_CrystalCap", bm_dc, col, mat=mats["crystal_cap"], sharp_deg=65.0)
+    ob_dc = create_mesh_obj(
+        f"{prefix}_DpadRing_CrystalCap", bm_dc, col, mat=mats["crystal_cap"], sharp_deg=65.0
+    )
     ob_dc.visible_shadow = False
     objs.append(ob_dc)
 
@@ -159,14 +235,20 @@ def build_dpad_assembly(prefix: str, col, mats: dict, is_black: bool) -> list:
     r_ok = DPAD_OK_D * 0.5
     bm_ok_b = make_prism_y_bm(circle_2d(DPAD_CX, DPAD_CZ, r_ok - 0.04 * MM, segs), -6.66 * MM, -6.16 * MM)
     ob_ok_b = create_mesh_obj(f"{prefix}_DpadOK_Base", bm_ok_b, col, mat=mats["dpad_ok"], sharp_deg=42.0)
-    project_planar_uv(ob_ok_b, "-Y", DPAD_CX - r_ok, DPAD_CX + r_ok, DPAD_CZ - r_ok, DPAD_CZ + r_ok, flip_x=False)
+    project_planar_uv(
+        ob_ok_b, "-Y", DPAD_CX - r_ok, DPAD_CX + r_ok, DPAD_CZ - r_ok, DPAD_CZ + r_ok, flip_x=False
+    )
     objs.append(ob_ok_b)
 
     # 确认键高出方向环，中心向外隆起。
     bm_ok_c = bmesh.new()
-    append_pillowed_dome(bm_ok_c, circle_2d(DPAD_CX, DPAD_CZ, r_ok, segs), DPAD_CX, DPAD_CZ, -6.68 * MM, -6.96 * MM, -7.22 * MM)
+    append_pillowed_dome(
+        bm_ok_c, circle_2d(DPAD_CX, DPAD_CZ, r_ok, segs), DPAD_CX, DPAD_CZ, -6.68 * MM, -6.96 * MM, -7.22 * MM
+    )
     bmesh.ops.recalc_face_normals(bm_ok_c, faces=bm_ok_c.faces)
-    ob_ok_c = create_mesh_obj(f"{prefix}_DpadOK_CrystalCap", bm_ok_c, col, mat=mats["crystal_cap"], sharp_deg=65.0)
+    ob_ok_c = create_mesh_obj(
+        f"{prefix}_DpadOK_CrystalCap", bm_ok_c, col, mat=mats["crystal_cap"], sharp_deg=65.0
+    )
     ob_ok_c.visible_shadow = False
     objs.append(ob_ok_c)
 

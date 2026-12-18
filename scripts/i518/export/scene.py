@@ -70,6 +70,7 @@ def cleanup_studio_and_zero_roots() -> None:
 # B1: 数字键连通岛拆分与所有可交互按键枢轴置中
 # ---------------------------------------------------------------------------
 
+
 def _extract_mesh_islands(me: bpy.types.Mesh) -> list[dict]:
     """在 bmesh 中提取互不连通的网格岛及其局部质心/包围盒信息。"""
     bm = bmesh.new()
@@ -188,9 +189,7 @@ def _create_island_object(
 
     # 重建 sharp_edge 布尔属性
     if sharp_pairs:
-        old_index_by_dst = {
-            idx_i: old_vi for idx_i, old_vi in enumerate(island["vert_indices"])
-        }
+        old_index_by_dst = {idx_i: old_vi for idx_i, old_vi in enumerate(island["vert_indices"])}
         sh_dst = dst_me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
         for edge in dst_me.edges:
             oa = old_index_by_dst[edge.vertices[0]]
@@ -250,8 +249,7 @@ def split_numeric_keys_and_recenter_buttons(variant: str) -> None:
         # 校验 Base 与 CrystalCap 对应键位置一致，并计算共用枢轴
         if (b_isl["center"].xz - c_isl["center"].xz).length > 0.001:
             raise RuntimeError(
-                f"Mismatched island centers for {prefix} key {key_id}: "
-                f"{b_isl['center']} vs {c_isl['center']}"
+                f"Mismatched island centers for {prefix} key {key_id}: {b_isl['center']} vs {c_isl['center']}"
             )
         b_min = b_isl["bbox_min"] + base_obj.location
         b_max = b_isl["bbox_max"] + base_obj.location
@@ -261,12 +259,8 @@ def split_numeric_keys_and_recenter_buttons(variant: str) -> None:
         shared_max = Vector((max(b_max.x, c_max.x), max(b_max.y, c_max.y), max(b_max.z, c_max.z)))
         pivot = 0.5 * (shared_min + shared_max)
 
-        new_base = _create_island_object(
-            base_obj, b_isl, f"{prefix}_Key_{key_id}_Base", pivot, col, root
-        )
-        new_cap = _create_island_object(
-            cap_obj, c_isl, f"{prefix}_Key_{key_id}_CrystalCap", pivot, col, root
-        )
+        new_base = _create_island_object(base_obj, b_isl, f"{prefix}_Key_{key_id}_Base", pivot, col, root)
+        new_cap = _create_island_object(cap_obj, c_isl, f"{prefix}_Key_{key_id}_CrystalCap", pivot, col, root)
         split_base_tris += count_evaluated_triangles(new_base)
         split_cap_tris += count_evaluated_triangles(new_cap)
 
@@ -316,6 +310,7 @@ def split_numeric_keys_and_recenter_buttons(variant: str) -> None:
 # ---------------------------------------------------------------------------
 # B4: Anchor_* 空物体（带变体前缀，+Z 指向外法线）
 # ---------------------------------------------------------------------------
+
 
 def make_anchor_euler(z_outward_bl: Vector, up_hint_bl: Vector) -> Euler:
     """构造右手正交基旋转，使经过 glTF export_yup 后锚点局部 +Z 对齐 z_outward_bl。

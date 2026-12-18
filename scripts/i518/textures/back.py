@@ -16,8 +16,9 @@ from i518.textures.logos import draw_bbk_logo, draw_srs
 def _lettering(ctx, text, x, y, width, height, tracking=0, bold=False):
     """用字形的可见包围框排版，避免字体边距改变两种机型的标识位置。"""
     ctx.save()
-    ctx.select_font_face("Liberation Sans", cairo.FONT_SLANT_NORMAL,
-                         cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+    ctx.select_font_face(
+        "Liberation Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL
+    )
     # 先在较大字号下生成轮廓，微型字直接按像素栅格对齐会丢失部分笔画。
     ctx.set_font_size(100)
     advance = 0

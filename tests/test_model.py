@@ -22,7 +22,7 @@ class ShellTest(unittest.TestCase):
         center = (d.H + d.Z_SHELL_BOT) / 2
         self.assertAlmostEqual(back_surface_y(0, center), d.Y_BACK_CREST)
         for x, dz in [(d.HALF_W, 0), (0, center - d.Z_SHELL_BOT)]:
-            section = [back_surface_y(t*x/256, center + t*dz/256) for t in range(257)]
+            section = [back_surface_y(t * x / 256, center + t * dz / 256) for t in range(257)]
             self.assertAlmostEqual(section[-1], d.Y_BACK_BASE, delta=1e-9)
             self.assertTrue(all(a >= b for a, b in pairwise(section)))
             self.assertGreater(section[128], d.Y_BACK_CREST - 0.15 * d.MM)
@@ -48,11 +48,11 @@ class ShellTest(unittest.TestCase):
             for i, (x, y) in enumerate(contour):
                 x0, y0 = contour[i - 1]
                 x1, y1 = contour[(i + 1) % len(contour)]
-                self.assertGreater((x-x0)*(y1-y) - (y-y0)*(x1-x), 0)
+                self.assertGreater((x - x0) * (y1 - y) - (y - y0) * (x1 - x), 0)
         for x, y in profile(0):
             for i, (x1, y1) in enumerate(cut):
-                x0, y0 = cut[i-1]
-                self.assertGreater((x1-x0)*(y-y0) - (y1-y0)*(x-x0), 0)
+                x0, y0 = cut[i - 1]
+                self.assertGreater((x1 - x0) * (y - y0) - (y1 - y0) * (x - x0), 0)
 
 
 def mask(name, variant):
@@ -66,22 +66,22 @@ class PrintTest(unittest.TestCase):
         self.assertIsNone(ImageChops.difference(image, mask("Keypad", "Black")).getbbox())
         for z0, z1 in d.KEY_ROWS:
             for x0, x1 in d.KEY_COLUMNS:
-                left, right = [round((0.5 + x/d.KP_W)*image.width) for x in (x0, x1)]
-                top, bottom = [round((0.5 + (d.KP_CZ-z)/d.KP_H)*image.height) for z in (z1, z0)]
+                left, right = [round((0.5 + x / d.KP_W) * image.width) for x in (x0, x1)]
+                top, bottom = [round((0.5 + (d.KP_CZ - z) / d.KP_H) * image.height) for z in (z1, z0)]
                 tile = image.crop((left, top, right, bottom))
                 # 主数字和右侧辅助字印都要有内容，且不能伸进横向饰条的切槽。
-                for a, b in ((0, tile.width//2), (tile.width//2, tile.width)):
+                for a, b in ((0, tile.width // 2), (tile.width // 2, tile.width)):
                     self.assertIsNotNone(tile.crop((a, 0, b, tile.height)).getbbox())
                 _, y0, _, y1 = tile.getbbox()
-                self.assertGreater(min(y0, tile.height-y1), tile.height * 0.15)
+                self.assertGreater(min(y0, tile.height - y1), tile.height * 0.15)
 
     def test_rear_print_physical_extent(self):
         for variant in ("White", "Black"):
             image = mask("BackGraphic", variant)
             lettering = image.crop((0, 0, image.width, image.height * 3 // 4))
             x0, y0, x1, y1 = lettering.getbbox()
-            self.assertAlmostEqual((y1-y0) / image.height, 0.204, delta=0.003)
-            self.assertAlmostEqual((x0+x1) / (2*image.width), 0.495, delta=0.005)
+            self.assertAlmostEqual((y1 - y0) / image.height, 0.204, delta=0.003)
+            self.assertAlmostEqual((x0 + x1) / (2 * image.width), 0.495, delta=0.005)
 
 
 if __name__ == "__main__":
