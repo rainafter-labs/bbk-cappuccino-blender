@@ -1,86 +1,58 @@
 # SPDX-FileCopyrightText: 2026 IceTeacher
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""沿机身长轴排布背部印刷。"""
+"""背面丝印以实机毫米排版。细节图 2 中纵向字带约占机身长度的 20.4%。"""
 
 import math
 import os
 
 import cairo
 
+from i518.dimensions import MM, H, W
 from i518.paths import TEX_DIR
 from i518.textures.canvas import _surface_to_png
-from i518.textures.logos import _draw_srs_vortex_emblem, draw_bbk_logo
+from i518.textures.logos import draw_bbk_logo, draw_srs
 
 
-def _draw_tracked_text(ctx: cairo.Context, text: str, x0: float, y: float, tracking: float) -> float:
-    """Draw character-by-character text with fixed extra advance tracking; returns end x."""
-    x = x0
+def _lettering(ctx, text, x, y, width, height, tracking=0, bold=False):
+    """用字形的可见包围框排版，避免字体边距改变两种机型的标识位置。"""
+    ctx.save()
+    ctx.select_font_face("Liberation Sans", cairo.FONT_SLANT_NORMAL,
+                         cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+    # 先在较大字号下生成轮廓，微型字直接按像素栅格对齐会丢失部分笔画。
+    ctx.set_font_size(100)
+    advance = 0
     for ch in text:
-        ctx.move_to(x, y)
-        ctx.show_text(ch)
-        x += ctx.text_extents(ch).x_advance + tracking
-    return x
+        ctx.move_to(advance, 0)
+        ctx.text_path(ch)
+        advance += ctx.text_extents(ch).x_advance + tracking
+    x0, y0, x1, y1 = ctx.path_extents()
+    outline = ctx.copy_path()
+    ctx.new_path()
+    ctx.translate(x, y)
+    ctx.scale(width / (x1 - x0), height / (y1 - y0))
+    ctx.translate(-x0, -y0)
+    ctx.append_path(outline)
+    ctx.fill()
+    ctx.restore()
 
 
-def generate_back_textures() -> None:
-    """Generate 2048x4096 back graphic covering 47.0x113.0 mm matching details/2.jpg & 9.jpg."""
-    W, H = 2048, 4096
-    ppm_x = W / 47.0
-    ppm_y = H / 113.0
-
-    # Vertical text strip centered at X_world = +0.25 mm -> (23.5 - 0.25) mm from left of back-view UV
-    x_text = (23.5 - 0.25) * ppm_x
-    x_bbk = 23.5 * ppm_x
-    y_bbk = (113.0 - 13.85) * ppm_y
-
+def generate_back_textures():
     for variant in ("White", "Black"):
-        col_main = (0.44, 0.44, 0.46, 0.98) if variant == "White" else (0.76, 0.78, 0.80, 0.98)
-        col_20 = (0.62, 0.32, 0.16, 0.99) if variant == "White" else (0.94, 0.47, 0.08, 0.99)
-
-        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        white = variant == "White"
+        main = (0.49, 0.48, 0.45) if white else (0.68, 0.71, 0.75)
+        accent = (0.60, 0.34, 0.22) if white else (0.94, 0.55, 0.26)
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 2048, 4096)
         ctx = cairo.Context(surf)
-        ctx.set_source_rgba(0, 0, 0, 0)
-        ctx.paint()
-
-        # 1. Bottom BBK logo (9.15 x 2.05 mm centered at Z=13.85 mm)
-        draw_bbk_logo(ctx, x_bbk, y_bbk, 9.15 * ppm_x, 2.05 * ppm_y, col_main)
-
-        # 2. Vertical strip reading bottom-to-top strictly within Z = [50.22 .. 73.08] mm
-        ctx.save()
-        ctx.translate(x_text, (113.0 - 50.22) * ppm_y)
-        ctx.rotate(-math.pi * 0.5)  # +X goes UP (+Z)
-
-        # Copper-bronze '2.0'
-        ctx.select_font_face("Liberation Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-        ctx.set_font_size(2.10 * ppm_x)
-        ctx.set_source_rgba(*col_20)
-        end_20 = _draw_tracked_text(ctx, "2.0", 0.0, 0.62 * ppm_x, 0.04 * ppm_x)
-
-        # Light airy tracked 'MEGAPIXEL' starting at 4.05 mm
-        ctx.select_font_face("Liberation Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-        ctx.set_font_size(1.56 * ppm_x)
-        ctx.set_source_rgba(*col_main)
-        x_mp_start = max(end_20 + 0.90 * ppm_x, 4.05 * ppm_x)
-        end_mp = _draw_tracked_text(ctx, "MEGAPIXEL", x_mp_start, 0.62 * ppm_x, 0.10 * ppm_x)
-
-        # 'srs' lowercase bold geometric + 'WOW HD' aligned strictly to 'srs' width + orbital vortex emblem
-        pos_srs = end_mp + 0.85 * ppm_x
-        ctx.select_font_face("Liberation Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        ctx.set_font_size(1.38 * ppm_x)
-        end_srs = _draw_tracked_text(ctx, "srs", pos_srs, 0.18 * ppm_x, 0.01 * ppm_x)
-        srs_w = end_srs - pos_srs
-
-        ctx.select_font_face("Liberation Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        ctx.set_font_size(0.42 * ppm_x)
-        # Compute tracking so 'WOW HD' spans srs_w cleanly
-        raw_wow_w = sum(ctx.text_extents(ch).x_advance for ch in "WOW HD")
-        wow_track = max(0.0, (srs_w - raw_wow_w) / 5.0)
-        _draw_tracked_text(ctx, "WOW HD", pos_srs, 0.80 * ppm_x, wow_track)
-
-        # Authentic SRS Labs orbital swirl right beside 'srs' (completing cleanly <= Z=73.1 mm)
-        scx = end_srs + 0.90 * ppm_x
-        scy = 0.04 * ppm_x
-        _draw_srs_vortex_emblem(ctx, scx, scy, 0.85, ppm_x)
-        ctx.restore()
-
+        # 整张 UV 并非等比例，先分轴换算，再旋转字带，避免圆形图标被压扁。
+        ctx.scale(surf.get_width() * MM / W, surf.get_height() * MM / H)
+        draw_bbk_logo(ctx, W / MM / 2, H / MM - 13.85, 8.91, 2.02, (*main, 1))
+        ctx.translate(W / MM / 2 - 0.32, H / MM - 50.15)
+        ctx.rotate(-math.pi / 2)
+        ctx.set_source_rgb(*accent)
+        _lettering(ctx, "2.0", 0, -0.91, 3.27, 1.68, tracking=4)
+        ctx.set_source_rgb(*main)
+        _lettering(ctx, "MEGAPIXEL", 4.58, -0.67, 12.54, 1.44, tracking=7)
+        ctx.translate(18.10, -0.77)
+        draw_srs(ctx)
+        _lettering(ctx, "WOW HD", 0.05, 1.51, 2.33, 0.40, tracking=2, bold=True)
         _surface_to_png(surf, os.path.join(TEX_DIR, f"T_i518_BackGraphic_{variant}.png"))

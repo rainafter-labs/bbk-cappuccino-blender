@@ -4,11 +4,22 @@
 
 import math
 
-from i518.dimensions import HALF_W, MM, R_CORNER, Y_BACK_BASE, Z_SHELL_BOT, H, W
+from i518.dimensions import (
+    BACK_CROWN,
+    END_ROLL,
+    HALF_W,
+    MM,
+    R_CORNER,
+    SIDE_ROLL,
+    Y_BACK_BASE,
+    Y_BACK_CREST,
+    Z_SHELL_BOT,
+    H,
+)
 
 
 def rounded_rect_2d(cx: float, cz: float, w: float, h: float, r: float, segs: int = 10) -> list:
-    """Return CCW 2D (x, z) points for a rounded rectangle centered at (cx, cz), deduplicated."""
+    """返回逆时针排列的圆角矩形轮廓，连接处不重复采样。"""
     hw, hh = w * 0.5, h * 0.5
     r = min(r, hw, hh)
     pts = []
@@ -31,7 +42,7 @@ def rounded_rect_2d(cx: float, cz: float, w: float, h: float, r: float, segs: in
 
 def custom_corner_rect_2d(x0: float, x1: float, z0: float, z1: float,
                           r_tl: float, r_tr: float, r_bl: float, r_br: float) -> list:
-    """Return CCW rounded rectangle outline with independent corner radii."""
+    """为内外圆角不同的按键分别指定四角半径。"""
     pts = []
     specs = [
         (x1 - r_tr, z1 - r_tr, r_tr, 0.0, math.pi * 0.5),
@@ -56,7 +67,7 @@ def circle_2d(cx: float, cz: float, r: float, segs: int = 48) -> list:
 
 
 def pill_2d(cx: float, cz: float, length: float, width: float, angle: float = 0.0, segs: int = 12) -> list:
-    """Return clean CCW capsule/pill points without degenerate pole edges."""
+    """沿两段半圆生成长圆孔，连接处避免产生零长度边。"""
     r = width * 0.5
     dx_flat = max(0.0, length * 0.5 - r)
     pts = []
@@ -77,42 +88,45 @@ def pill_2d(cx: float, cz: float, length: float, width: float, angle: float = 0.
 
 
 def micro_usb_2d(cx: float, cy: float, w: float, h: float) -> list:
-    """Trapezoidal Micro-USB profile in XY: wider back (+Y), tapered front (-Y)."""
-    hw_back = w * 0.5
-    hw_front = w * 0.37
-    hy = h * 0.5
-    return [
-        (cx - hw_back, cy + hy),
-        (cx - hw_back, cy + hy * 0.15),
-        (cx - hw_front, cy - hy),
-        (cx + hw_front, cy - hy),
-        (cx + hw_back, cy + hy * 0.15),
-        (cx + hw_back, cy + hy),
-    ]
+    """插座背侧为圆角，朝向中框的两角以斜边收窄。切槽和套筒共用此轮廓。"""
+    a, b = w / 2, h / 2
+    corners = [(-a, b), (-a, -0.16*b), (-0.69*a, -b),
+               (0.69*a, -b), (a, -0.16*b), (a, b)]
+    # 相邻轮廓的每个圆角取相同点数，套筒倒角才能对应连接，避免扭曲。
+    points = []
+    def tangent(x, y, other, trim):
+        dx, dy = other[0] - x, other[1] - y
+        scale = trim / math.hypot(dx, dy)
+        return scale * dx, scale * dy
 
-
-def signed_dist_rounded_rect(x: float, z: float, cx: float, cz: float, w: float, h: float, r: float) -> float:
-    """Positive inside the rounded rect, 0 on boundary."""
-    qx = abs(x - cx) - (w * 0.5 - r)
-    qz = abs(z - cz) - (h * 0.5 - r)
-    outside = math.hypot(max(qx, 0.0), max(qz, 0.0))
-    inside = min(max(qx, qz), 0.0)
-    return r - (outside + inside)
+    for i, (x, y) in enumerate(corners):
+        trim = h * (0.365 if i in (0, 5) else 0.125)
+        px, py = tangent(x, y, corners[i-1], trim)
+        nx, ny = tangent(x, y, corners[(i+1) % len(corners)], trim)
+        for j in range(6):
+            t = j / 5
+            points.append((cx + x + (1-t)**2 * px + t*t * nx,
+                           cy + y + (1-t)**2 * py + t*t * ny))
+    return points
 
 
 def back_surface_y(x: float, z: float) -> float:
-    """Smooth pebble back cover profile rising from Y_BACK_BASE (+0.30mm) to Y_BACK_CREST (+6.80mm)."""
-    body_h = H - Z_SHELL_BOT
-    body_cz = Z_SHELL_BOT + body_h * 0.5
-    d = signed_dist_rounded_rect(x, z, 0.0, body_cz, W, body_h, R_CORNER)
-    d = max(0.0, d)
-    r_sh = 6.8 * MM
-    if d < r_sh:
-        t = d / r_sh
-        rise = (6.08 * MM) * math.sqrt(max(0.0, 1.0 - (1.0 - t) ** 2.0))
+    """背盖高度。侧边与端部使用不同收弧宽度，四角连续混合。"""
+    half_h = (H - Z_SHELL_BOT) / 2
+    dz = abs(z - Z_SHELL_BOT - half_h)
+    ax = HALF_W - abs(x) - R_CORNER
+    az = half_h - dz - R_CORNER
+    if ax > 0 and az > 0:
+        # 直接取最近边会在角平分线上留下折痕。用平滑的距离近似，
+        # 靠近任一边时趋向该边的距离，远离角部后恢复平直的肩线。
+        depth = R_CORNER + ax * az / (ax**4 + az**4) ** 0.25
     else:
-        rise = 6.08 * MM
-    nx = x / HALF_W
-    nz = (z - body_cz) / (body_h * 0.5)
-    crown = (0.42 * MM) * max(0.0, 1.0 - nx * nx * 0.85) * max(0.0, 1.0 - nz * nz * 0.75)
-    return Y_BACK_BASE + rise + crown
+        depth = R_CORNER - math.hypot(min(ax, 0), min(az, 0))
+
+    blend = min(1, max(0, 0.5 + (ax - az) / (2 * R_CORNER)))
+    span = SIDE_ROLL + (END_ROLL - SIDE_ROLL) * blend**2 * (3 - 2 * blend)
+    t = min(1, max(0, depth / span))
+    # 椭圆截面在中框处接近竖直，进入背盖中央时切线变平。
+    rise = math.sqrt(t * (2 - t))
+    crown = BACK_CROWN * (1 - (x / HALF_W)**2) * (1 - (dz / half_h)**2)
+    return Y_BACK_BASE + (Y_BACK_CREST - Y_BACK_BASE - BACK_CROWN + crown) * rise

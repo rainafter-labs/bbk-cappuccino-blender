@@ -1,137 +1,96 @@
 # SPDX-FileCopyrightText: 2026 IceTeacher
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""键位排版以整块键盘的 UV 区域为基准。"""
+"""按键帽坐标排版，局部坐标原点为每颗键的中心，向下为正。"""
 
 import math
-import os
+from pathlib import Path
 
 import cairo
 
+from i518.dimensions import KEY_COLUMNS, KEY_ROWS, KP_CZ, KP_H, KP_W, MM
 from i518.paths import TEX_DIR
 from i518.textures.canvas import _surface_to_png
-from i518.textures.glyphs import draw_stroke_symbol, draw_tech_digit
+from i518.textures.glyphs import draw_digit, draw_letters
+
+# 每组小字单独确定左右边界，给 2～5 上的输入法笔画留白。
+LEGENDS = {
+    "2": ("ABC", 0.00, 2.94), "3": ("DEF", 0.09, 2.96),
+    "4": ("GHI", 0.00, 2.22), "5": ("JKL", 0.02, 2.75),
+    "6": ("MNO", 0.04, 3.39), "7": ("PQRS", -0.42, 3.99),
+    "8": ("TUV", 0.00, 3.04), "9": ("WXYZ", -0.10, 4.29),
+}
+INK = {"White": (0.43, 0.248, 0.15), "Black": (0.89, 0.90, 0.92)}
 
 
-def generate_keypad_textures() -> None:
-    """Generate high-DPI keypad texture covering 37.20 x 21.90 mm (60 px/mm = 2232x1314 px)."""
-    KP_W_MM = 37.20
-    KP_H_MM = 21.90
-    ppm = 60.0
-    W, H = round(KP_W_MM * ppm), round(KP_H_MM * ppm)  # 2232 x 1314
+def draw_mark(ctx, key):
+    """按实机顺序绘制横、竖、撇、点、折与底排功能符号。"""
+    ctx.set_line_width(0.155)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    if key == "1":
+        ctx.move_to(0.95, 0.14)
+        ctx.line_to(2.20, 0.10)
+    elif key == "2":
+        ctx.move_to(3.87, -0.35)
+        ctx.line_to(3.99, 0.74)
+    elif key == "3":
+        ctx.move_to(4.42, -0.28)
+        ctx.curve_to(4.34, 0.07, 4.08, 0.42, 3.78, 0.59)
+    elif key == "4":
+        ctx.move_to(3.04, -0.26)
+        ctx.curve_to(3.48, -0.13, 3.84, 0.24, 3.69, 0.46)
+        ctx.close_path()
+        ctx.fill()
+    elif key == "5":
+        ctx.move_to(3.32, -0.15)
+        ctx.line_to(4.35, -0.24)
+        ctx.line_to(4.54, -0.10)
+        ctx.line_to(4.33, 0.26)
+    elif key == "*":
+        ctx.set_line_width(0.20)
+        ctx.move_to(0.54, 0.03)
+        ctx.line_to(1.64, 0.03)
+        ctx.move_to(1.09, -0.54)
+        ctx.line_to(1.09, 0.60)
+    elif key == "0":
+        ctx.set_line_width(0.132)
+        for x in (0.84, 1.71):
+            for y in (-0.73, 0.16):
+                ctx.rectangle(x, y, 0.57, 0.57)
+    elif key == "#":
+        ctx.set_line_width(0.108)
+        ctx.move_to(0.34, -0.93)
+        for point in ((0.72, -0.14), (0.62, 0.32), (0.06, 0.32), (-0.04, -0.14)):
+            ctx.line_to(*point)
+        ctx.close_path()
+        ctx.rectangle(0, 0.32, 0.68, 0.43)
+        ctx.move_to(0.34, -0.88)
+        ctx.line_to(0.34, -0.19)
+        ctx.new_sub_path()
+        ctx.arc(0.34, -0.08, 0.11, 0, math.tau)
+        ctx.stroke()
+        ctx.set_line_width(0.15)
+        for x in (1.98, 2.49):
+            ctx.move_to(x, -0.57)
+            for i in range(3):
+                y = -0.57 + i * 0.41
+                ctx.curve_to(x + 0.33, y + 0.16, x - 0.24, y + 0.25, x, y + 0.41)
+    ctx.stroke()
 
-    # Exact column and row centers (in mm from top-left of 37.20 x 21.90 mm keypad box)
-    # Z span [4.70 .. 26.60] -> y_mm = 26.60 - Z_mid
-    col_x = [6.165, 18.600, 31.035]
-    row_y = [2.70, 8.21, 13.70, 19.21]
 
-    layout = [
-        [("1", "", "stroke"), ("2", "ABC", "stroke"), ("3", "DEF", "stroke")],
-        [("4", "GHI", "stroke"), ("5", "JKL", "stroke"), ("6", "MNO", "")],
-        [("7", "PQRS", ""), ("8", "TUV", ""), ("9", "WXYZ", "")],
-        [("*", "", "plus"), ("0", "", "grid4"), ("#", "", "pen_vib")],
-    ]
-
-    for variant, ink in [
-        ("White", (0.42, 0.22, 0.12, 0.99)),   # Deepened caramel copper-bronze matching details/8.jpg
-        ("Black", (0.86, 0.88, 0.90, 0.99)),
-    ]:
-        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+def generate_keypad_textures():
+    ppm = 60
+    for variant, ink in INK.items():
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, round(KP_W / MM * ppm), round(KP_H / MM * ppm))
         ctx = cairo.Context(surf)
-        ctx.set_source_rgba(0, 0, 0, 0)
-        ctx.paint()
-        ctx.set_source_rgba(*ink)
-
-        for r_idx, row in enumerate(layout):
-            for c_idx, (num, letters, extra) in enumerate(row):
-                kx = col_x[c_idx] * ppm
-                ky = row_y[r_idx] * ppm
-
-                if num == "1":
-                    dx_off = -2.35 * ppm
-                    digit_w = 1.62 * ppm
-                elif num in ("*", "#"):
-                    dx_off = -2.75 * ppm
-                    digit_w = 2.70 * ppm
-                else:
-                    dx_off = -3.12 * ppm
-                    digit_w = 3.65 * ppm
-
-                digit_h = 2.22 * ppm
-                draw_tech_digit(ctx, num, kx + dx_off, ky, digit_w, digit_h, stroke_w=0.35 * ppm)
-
-                if letters:
-                    ctx.save()
-                    lx = kx + (-0.18 * ppm if len(letters) >= 4 else 0.10 * ppm)
-                    ly = ky + 0.80 * ppm
-                    ctx.translate(lx, ly)
-                    ctx.transform(cairo.Matrix(1.0, 0.0, -0.14, 1.0, 0.0, 0.0))
-                    ctx.select_font_face("Liberation Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-                    ctx.set_font_size(1.36 * ppm)
-                    ctx.move_to(0.0, 0.0)
-                    ctx.show_text(letters)
-                    ctx.restore()
-
-                if extra == "stroke":
-                    sx = kx + (1.05 * ppm if num == "1" else 4.15 * ppm)
-                    draw_stroke_symbol(ctx, num, sx, ky + 0.12 * ppm, 1.42 * ppm)
-                elif extra == "plus":
-                    px = kx + 1.05 * ppm
-                    py = ky + 0.05 * ppm
-                    arm = 0.68 * ppm
-                    ctx.save()
-                    ctx.set_line_width(0.22 * ppm)
-                    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-                    ctx.move_to(px - arm, py)
-                    ctx.line_to(px + arm, py)
-                    ctx.move_to(px, py - arm)
-                    ctx.line_to(px, py + arm)
-                    ctx.stroke()
-                    ctx.restore()
-                elif extra == "grid4":
-                    gx = kx + 1.35 * ppm
-                    gy = ky - 0.82 * ppm
-                    sq = 0.68 * ppm
-                    sp = 0.98 * ppm
-                    ctx.save()
-                    ctx.set_line_width(0.19 * ppm)
-                    for ix in range(2):
-                        for iy in range(2):
-                            ctx.rectangle(gx + ix * sp, gy + iy * sp, sq, sq)
-                    ctx.stroke()
-                    ctx.restore()
-                elif extra == "pen_vib":
-                    nx = kx + 0.55 * ppm
-                    ny = ky + 0.02 * ppm
-                    ctx.save()
-                    ctx.set_line_width(0.18 * ppm)
-                    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-                    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-                    # Fountain pen nib contour + slit + hole + base band
-                    ctx.new_path()
-                    ctx.move_to(nx, ny - 0.98 * ppm)
-                    ctx.line_to(nx + 0.50 * ppm, ny - 0.06 * ppm)
-                    ctx.line_to(nx + 0.50 * ppm, ny + 0.88 * ppm)
-                    ctx.line_to(nx - 0.50 * ppm, ny + 0.88 * ppm)
-                    ctx.line_to(nx - 0.50 * ppm, ny - 0.06 * ppm)
-                    ctx.close_path()
-                    ctx.stroke()
-                    ctx.move_to(nx - 0.48 * ppm, ny + 0.52 * ppm)
-                    ctx.line_to(nx + 0.48 * ppm, ny + 0.52 * ppm)
-                    ctx.move_to(nx, ny - 0.98 * ppm)
-                    ctx.line_to(nx, ny - 0.24 * ppm)
-                    ctx.stroke()
-                    ctx.arc(nx, ny - 0.10 * ppm, 0.16 * ppm, 0, 2 * math.pi)
-                    ctx.stroke()
-
-                    # Twin wavy vibrate lines
-                    for vx in (kx + 2.35 * ppm, kx + 3.05 * ppm):
-                        ctx.new_path()
-                        ctx.move_to(vx, ky - 0.88 * ppm)
-                        for s_i in range(4):
-                            y0 = ky - 0.88 * ppm + s_i * 0.44 * ppm
-                            dx = 0.22 * ppm if s_i % 2 == 0 else -0.22 * ppm
-                            ctx.curve_to(vx + dx, y0 + 0.14 * ppm, vx + dx, y0 + 0.30 * ppm, vx, y0 + 0.44 * ppm)
-                        ctx.stroke()
-                    ctx.restore()
-
-        _surface_to_png(surf, os.path.join(TEX_DIR, f"T_i518_Keypad_{variant}.png"))
+        ctx.scale(ppm, ppm)
+        ctx.set_source_rgb(*ink)
+        for row, (z0, z1) in zip(("123", "456", "789", "*0#"), KEY_ROWS, strict=True):
+            for key, (x0, x1) in zip(row, KEY_COLUMNS, strict=True):
+                ctx.save()
+                ctx.translate((KP_W + x0 + x1) / (2 * MM), (KP_CZ + (KP_H - z0 - z1) / 2) / MM)
+                draw_digit(ctx, key)
+                if key in LEGENDS:
+                    draw_letters(ctx, *LEGENDS[key])
+                draw_mark(ctx, key)
+                ctx.restore()
+        _surface_to_png(surf, str(Path(TEX_DIR) / f"T_i518_Keypad_{variant}.png"))

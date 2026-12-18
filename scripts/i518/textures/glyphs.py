@@ -1,156 +1,91 @@
 # SPDX-FileCopyrightText: 2026 IceTeacher
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""键盘数字与笔画字形。"""
-
-import math
+"""以毫米绘制 i518 键盘丝印，轮廓取自细节图 1、8 和黑色 1。"""
 
 import cairo
 
+# 笔画中心线以 10 × 10 为单位。保留 1 的短斜肩、4 的出头和 7 的平顶。
+DIGITS = {
+    "1": "3,1.4 7,0 7,10",
+    "2": "0,0 10,0 10,5 0,5 0,10 10,10",
+    "3": "0,0 10,0 10,10 0,10;0,5 10,5",
+    "4": "0,0 0,5 10,5;10,0 10,10",
+    "5": "10,0 0,0 0,5 10,5 10,10 0,10",
+    "6": "10,0 0,0 0,10 10,10 10,5 0,5",
+    "7": "0,0 10,0 10,10",
+    "8": "0,0 10,0 10,10 0,10 Z;0,5 10,5",
+    "9": "0,10 10,10 10,0 0,0 0,5 10,5",
+    "0": "0,0 10,0 10,10 0,10 Z",
+    "*": "5,0 5,10;0,2.5 10,7.5;0,7.5 10,2.5",
+    "#": "4,0 1.7,10;8.3,0 6,10;0,3.3 10,3.3;0,6.7 10,6.7",
+}
 
-def draw_tech_digit(ctx: cairo.Context, digit: str, cx: float, cy: float, w: float, h: float, stroke_w: float) -> None:
-    """Draw BBK i518 slender squared-corner italic geometric digits matching details/8.jpg."""
-    ctx.save()
-    ctx.translate(cx, cy)
-    ctx.transform(cairo.Matrix(1.0, 0.0, -0.18, 1.0, 0.0, 0.0))
-    ctx.set_line_width(stroke_w)
+# 小字中的 O、D、Q 都保留方形内孔，窄字 I 单独设定字宽。
+LETTERS = {
+    "A": "0,10 4.5,0 5.5,0 10,10;2,6 8,6",
+    "B": "0,0 9,0 10,1 10,4 9,5 0,5 9,5 10,6 10,9 9,10 0,10 Z",
+    "C": "10,2 10,0 0,0 0,10 10,10 10,8",
+    "D": "0,0 8,0 10,2 10,8 8,10 0,10 Z",
+    "E": "10,0 0,0 0,10 10,10;0,5 8,5",
+    "F": "10,0 0,0 0,10;0,5 8,5",
+    "G": "10,2 10,0 0,0 0,10 10,10 10,5 6,5",
+    "H": "0,0 0,10;10,0 10,10;0,5 10,5",
+    "I": "0,0 0,10",
+    "J": "10,0 10,10 0,10 0,7",
+    "K": "0,0 0,10;10,0 0,6;4,4 10,10",
+    "L": "0,0 0,10 10,10",
+    "M": "0,10 0,0 5,6 10,0 10,10",
+    "N": "0,10 0,0 10,10 10,0",
+    "O": "0,0 10,0 10,10 0,10 Z",
+    "P": "0,10 0,0 10,0 10,5.5 0,5.5",
+    "Q": "0,0 10,0 10,10 0,10 Z;6,7 9,13",
+    "R": "0,10 0,0 10,0 10,5 0,5;5,5 10,10",
+    "S": "10,0 0,0 0,5 10,5 10,10 0,10",
+    "T": "0,0 10,0;5,0 5,10",
+    "U": "0,0 0,10 10,10 10,0",
+    "V": "0,0 5,10 10,0",
+    "W": "0,0 2,10 5,4 8,10 10,0",
+    "X": "0,0 10,10;0,10 10,0",
+    "Y": "0,0 5,5 10,0;5,5 5,10",
+    "Z": "0,0 10,0 0,10 10,10",
+}
+
+
+def _stroke(ctx, paths, width, height, weight, slant):
+    # 只变换坐标，保留毫米线宽。对 Cairo 画布做非等比缩放会让竖笔变粗。
+    ctx.set_line_width(weight)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
     ctx.set_line_cap(cairo.LINE_CAP_SQUARE)
-    ctx.set_line_join(cairo.LINE_JOIN_MITER)
-    ctx.set_miter_limit(3.5)
-
-    hw = w * 0.5
-    hh = h * 0.5
-
-    ctx.new_path()
-    if digit == "1":
-        # Crisp mitered short top-left serif flag + upright stem
-        ctx.move_to(-w * 0.24, -hh * 0.72)
-        ctx.line_to(w * 0.06, -hh)
-        ctx.line_to(w * 0.06, hh)
-    elif digit == "2":
-        ctx.move_to(-hw, -hh)
-        ctx.line_to(hw, -hh)
-        ctx.line_to(hw, 0)
-        ctx.line_to(-hw, 0)
-        ctx.line_to(-hw, hh)
-        ctx.line_to(hw, hh)
-    elif digit == "3":
-        ctx.move_to(-hw, -hh)
-        ctx.line_to(hw, -hh)
-        ctx.line_to(hw, hh)
-        ctx.line_to(-hw, hh)
-        ctx.move_to(-hw * 0.88, 0)
-        ctx.line_to(hw, 0)
-    elif digit == "4":
-        ctx.move_to(-hw, -hh)
-        ctx.line_to(-hw, 0)
-        ctx.line_to(hw, 0)
-        ctx.move_to(hw, -hh)
-        ctx.line_to(hw, hh)
-    elif digit == "5":
-        ctx.move_to(hw, -hh)
-        ctx.line_to(-hw, -hh)
-        ctx.line_to(-hw, 0)
-        ctx.line_to(hw, 0)
-        ctx.line_to(hw, hh)
-        ctx.line_to(-hw, hh)
-    elif digit == "6":
-        ctx.move_to(hw, -hh)
-        ctx.line_to(-hw, -hh)
-        ctx.line_to(-hw, hh)
-        ctx.line_to(hw, hh)
-        ctx.line_to(hw, 0)
-        ctx.line_to(-hw, 0)
-    elif digit == "7":
-        ctx.move_to(-hw, -hh)
-        ctx.line_to(hw, -hh)
-        ctx.line_to(hw, hh)
-    elif digit == "8":
-        ctx.rectangle(-hw, -hh, w, h)
-        ctx.move_to(-hw, 0)
-        ctx.line_to(hw, 0)
-    elif digit == "9":
-        ctx.move_to(hw, 0)
-        ctx.line_to(-hw, 0)
-        ctx.line_to(-hw, -hh)
-        ctx.line_to(hw, -hh)
-        ctx.line_to(hw, hh)
-        ctx.line_to(-hw, hh)
-    elif digit == "0":
-        ctx.rectangle(-hw, -hh, w, h)
-    elif digit == "*":
-        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-        ctx.set_line_width(stroke_w * 0.85)
-        r_arm = hh * 1.15
-        for k in range(3):
-            ang = math.radians(30 + k * 60)
-            dx = r_arm * math.cos(ang)
-            dy = r_arm * math.sin(ang)
-            ctx.move_to(-dx, -dy)
-            ctx.line_to(dx, dy)
-    elif digit == "#":
-        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-        ctx.set_line_width(stroke_w * 0.88)
-        sx = hw * 0.38
-        sy = hh * 0.34
-        ctx.move_to(-sx, -hh * 1.12)
-        ctx.line_to(-sx, hh * 1.12)
-        ctx.move_to(sx, -hh * 1.12)
-        ctx.line_to(sx, hh * 1.12)
-        ctx.move_to(-hw * 0.85, -sy)
-        ctx.line_to(hw * 0.85, -sy)
-        ctx.move_to(-hw * 0.85, sy)
-        ctx.line_to(hw * 0.85, sy)
+    for path in paths.split(";"):
+        for i, point in enumerate(path.split()):
+            if point == "Z":
+                ctx.close_path()
+                continue
+            x, y = map(float, point.split(","))
+            (ctx.line_to if i else ctx.move_to)(
+                width * x / 10 + slant * height * (1 - y / 10), height * y / 10
+            )
     ctx.stroke()
+
+
+def draw_digit(ctx, digit):
+    # 主数字比右侧字母高，底边也略高。斜切后仍须留出键帽边缘的折射区。
+    width = {"1": 0.70, "*": 1.84, "#": 1.82, "0": 2.39}.get(digit, 2.57)
+    height = 2.02 if digit in "*#" else 1.54
+    ctx.save()
+    ctx.translate(-2.78 - width / 2, -height / 2 - 0.13)
+    _stroke(ctx, DIGITS[digit], width, height, 0.32 if digit != "#" else 0.37,
+            0.08 if digit in "*#" else 0.225)
     ctx.restore()
 
 
-def draw_stroke_symbol(ctx: cairo.Context, key: str, x: float, y: float, size: float) -> None:
-    """Draw authentic calligraphic Chinese five-stroke (笔画) shapes matching details/8.jpg."""
+def draw_letters(ctx, text, left, span):
+    widths = [0 if ch == "I" else 1.23 if ch in "MW" else 1 for ch in text]
+    gap = 0.37
+    unit = (span - gap * (len(text) - 1)) / sum(widths)
     ctx.save()
-    ctx.translate(x, y)
-    s = size
-    ctx.new_path()
-    if key == "1":  # 一 (gently upward-tilted slender brush horizontal)
-        ctx.move_to(-s * 0.62, s * 0.04)
-        ctx.curve_to(-s * 0.15, -s * 0.01, s * 0.25, -s * 0.07, s * 0.56, -s * 0.14)
-        ctx.curve_to(s * 0.63, -s * 0.15, s * 0.65, -s * 0.07, s * 0.57, -s * 0.04)
-        ctx.curve_to(s * 0.22, s * 0.03, -s * 0.18, s * 0.07, -s * 0.58, s * 0.10)
-        ctx.curve_to(-s * 0.64, s * 0.10, -s * 0.65, s * 0.05, -s * 0.62, s * 0.04)
-        ctx.close_path()
-    elif key == "2":  # 丨 (slender vertical tilted -6 deg clockwise matching details/8.jpg)
-        ctx.save()
-        ctx.rotate(math.radians(-6.0))
-        ctx.move_to(-s * 0.06, -s * 0.52)
-        ctx.curve_to(-s * 0.01, -s * 0.57, s * 0.08, -s * 0.54, s * 0.07, -s * 0.42)
-        ctx.line_to(s * 0.04, s * 0.44)
-        ctx.curve_to(s * 0.03, s * 0.54, -s * 0.04, s * 0.54, -s * 0.05, s * 0.44)
-        ctx.close_path()
-        ctx.fill()
-        ctx.restore()
-        ctx.restore()
-        return
-    elif key == "3":  # 丿 (falling-left calligraphic sweep from top-right to fine lower-left tip)
-        ctx.move_to(s * 0.18, -s * 0.46)
-        ctx.curve_to(s * 0.26, -s * 0.50, s * 0.34, -s * 0.44, s * 0.28, -s * 0.32)
-        ctx.curve_to(s * 0.14, -s * 0.06, -s * 0.04, s * 0.22, -s * 0.34, s * 0.46)
-        ctx.curve_to(-s * 0.38, s * 0.48, -s * 0.39, s * 0.44, -s * 0.33, s * 0.38)
-        ctx.curve_to(-s * 0.08, s * 0.14, s * 0.08, -s * 0.12, s * 0.18, -s * 0.46)
-        ctx.close_path()
-    elif key == "4":  # 丶 (delicate teardrop dot swelling smoothly toward lower-right)
-        ctx.move_to(-s * 0.30, -s * 0.28)
-        ctx.curve_to(-s * 0.08, -s * 0.22, s * 0.16, -s * 0.04, s * 0.26, s * 0.14)
-        ctx.curve_to(s * 0.31, s * 0.24, s * 0.21, s * 0.32, s * 0.10, s * 0.23)
-        ctx.curve_to(-s * 0.04, s * 0.10, -s * 0.20, -s * 0.10, -s * 0.32, -s * 0.22)
-        ctx.close_path()
-    elif key == "5":  # 乛 (slender rising horizontal breaking cleanly into delicate left-down hook)
-        ctx.move_to(-s * 0.58, -s * 0.04)
-        ctx.line_to(s * 0.44, -s * 0.20)
-        ctx.curve_to(s * 0.55, -s * 0.22, s * 0.58, -s * 0.14, s * 0.48, -s * 0.04)
-        ctx.curve_to(s * 0.34, s * 0.10, s * 0.16, s * 0.26, s * 0.04, s * 0.32)
-        ctx.curve_to(s * 0.00, s * 0.32, s * 0.01, s * 0.26, s * 0.07, s * 0.19)
-        ctx.line_to(s * 0.34, -s * 0.09)
-        ctx.line_to(-s * 0.54, s * 0.04)
-        ctx.curve_to(-s * 0.60, s * 0.04, -s * 0.61, -s * 0.02, -s * 0.58, -s * 0.04)
-        ctx.close_path()
-    ctx.fill()
+    ctx.translate(left, -0.28)
+    for ch, width in zip(text, widths):
+        _stroke(ctx, LETTERS[ch], unit * width, 0.93, 0.168, 0.21)
+        ctx.translate(unit * width + gap, 0)
     ctx.restore()

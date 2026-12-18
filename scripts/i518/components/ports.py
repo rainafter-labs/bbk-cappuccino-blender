@@ -30,17 +30,15 @@ from i518.dimensions import (
     Y_BACK_BASE,
 )
 from i518.geometry.mesh import apply_boolean_ops, create_mesh_obj, finish_mesh
-from i518.geometry.profiles import circle_2d, micro_usb_2d, pill_2d
+from i518.geometry.profiles import circle_2d, micro_usb_2d, pill_2d, rounded_rect_2d
 from i518.geometry.solids import make_prism_z_bm
 
 
 def build_bottom_ports(prefix: str, col, mats: dict) -> list:
-    """Build conformal BottomPortPlate sliced from master back shell + smooth 3.5mm arch boss + 4 ports."""
+    """从背壳分出底板，再并入耳机孔的拱起，最后贯穿开孔。"""
     objs = []
 
-    # 1. Slice BottomPortPlate directly from the master pebble back-shell mesh via U-bay INTERSECT
-    #    so surface curvature, bottom Z=0.25mm flush line, and corner radii match BackCover seamlessly
-    #    with a uniform 0.09 mm hairline seam around all sides and rounded corners.
+    # 底板与背壳使用相同采样密度。只缩小切割轮廓，避免接缝处出现高度差。
     ob_plate = create_mesh_obj(f"{prefix}_BottomPortPlate", make_back_shell_master_bm(), col, mat=mats["body"], sharp_deg=45.0, weighted_normal=False)
     ubay_inner = create_mesh_obj(
         "_tmp_ubay_inner",
@@ -50,11 +48,11 @@ def build_bottom_ports(prefix: str, col, mats: dict) -> list:
     )
     apply_boolean_ops(ob_plate, [("INTERSECT", ubay_inner)], solver="EXACT")
 
-    # 2. Union smooth organic semicircular 3.5mm audio arch boss behind Y_BACK_BASE (+0.305 mm)
+    # 拱起只出现在耳机口周围，保留其余底板的平整部分。
     ob_boss = create_mesh_obj("_tmp_jack_boss", make_jack_boss_bm(), col, weighted_normal=False)
     apply_boolean_ops(ob_plate, [("UNION", ob_boss)], solver="EXACT")
 
-    # 3. Cut all 4 bottom port apertures cleanly through BottomPortPlate (Z in [-0.8..3.5 mm])
+    # 先合并拱起再切孔，否则插座内壁会残留封口面。
     cut_ops = [
         ("DIFFERENCE", create_mesh_obj("_tmp_mic", make_prism_z_bm(circle_2d(MIC_X, MIC_Y, MIC_D * 0.5, 24), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_usb", make_prism_z_bm(micro_usb_2d(USB_X, USB_Y, USB_W, USB_H), -0.8 * MM, 3.5 * MM), col, weighted_normal=False)),
@@ -65,60 +63,59 @@ def build_bottom_ports(prefix: str, col, mats: dict) -> list:
     finish_mesh(ob_plate, sharp_deg=45.0, weighted_normal=True)
     objs.append(ob_plate)
 
-    # Dark cavity plugs recessed cleanly inside apertures (preserving authentic aperture depth)
-    objs.append(create_mesh_obj(f"{prefix}_MicCavity", make_prism_z_bm(circle_2d(MIC_X, MIC_Y, MIC_D * 0.44, 24), 1.15 * MM, 2.30 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
-    objs.append(create_mesh_obj(f"{prefix}_LanCavity", make_prism_z_bm(pill_2d(LAN_X, LAN_Y, LAN_W - 0.1 * MM, LAN_H - 0.1 * MM, 0.0, 8), 1.15 * MM, 2.30 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
-    objs.append(create_mesh_obj(f"{prefix}_USBCavity", make_prism_z_bm(micro_usb_2d(USB_X, USB_Y, USB_W - 0.68 * MM, USB_H - 0.68 * MM), 1.55 * MM, 2.30 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
-    objs.append(create_mesh_obj(f"{prefix}_JackCavity", make_prism_z_bm(circle_2d(JACK_X, JACK_Y, JACK_ID * 0.48, 40), 1.55 * MM, 2.30 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
+    # 封底略伸入套筒内壁，避免斜视时透光。
+    for name, contour, depth in (
+        ("MicCavity", circle_2d(MIC_X, MIC_Y, MIC_D / 2, 24), 1.45),
+        ("LanCavity", pill_2d(LAN_X, LAN_Y, LAN_W, LAN_H, 0, 8), 1.53),
+        ("USBCavity", _usb_contour(0.29), 2.05),
+        ("JackCavity", circle_2d(JACK_X, JACK_Y, JACK_ID / 2 + 0.04 * MM, 44), 2.20),
+    ):
+        bm = make_prism_z_bm(contour, depth * MM, 2.38 * MM)
+        objs.append(create_mesh_obj(f"{prefix}_{name}", bm, col, mat=mats["cavity_black"]))
 
-    # Micro-USB dark gunmetal sleeve + tongue
-    bm_usb = bmesh.new()
-    outer_u = micro_usb_2d(USB_X, USB_Y, USB_W - 0.04 * MM, USB_H - 0.04 * MM)
-    inner_u = micro_usb_2d(USB_X, USB_Y, USB_W - 0.62 * MM, USB_H - 0.62 * MM)
-    nu = len(outer_u)
-    vo_b = [bm_usb.verts.new((x, y, 0.28 * MM)) for x, y in outer_u]
-    vo_t = [bm_usb.verts.new((x, y, 2.25 * MM)) for x, y in outer_u]
-    vi_b = [bm_usb.verts.new((x, y, 0.28 * MM)) for x, y in inner_u]
-    vi_t = [bm_usb.verts.new((x, y, 2.25 * MM)) for x, y in inner_u]
-    for i in range(nu):
-        j = (i + 1) % nu
-        bm_usb.faces.new([vo_b[j], vo_b[i], vi_b[i], vi_b[j]])
-        bm_usb.faces.new([vo_t[i], vo_t[j], vi_t[j], vi_t[i]])
-        bm_usb.faces.new([vo_b[i], vo_b[j], vo_t[j], vo_t[i]])
-        bm_usb.faces.new([vi_b[j], vi_b[i], vi_t[i], vi_t[j]])
-    bmesh.ops.recalc_face_normals(bm_usb, faces=bm_usb.faces)
-    objs.append(create_mesh_obj(f"{prefix}_MicroUSB_Shell", bm_usb, col, mat=mats["dark_gunmetal"], sharp_deg=35.0))
+    # 插座卷边绕至内壁，形成随观察角度而变化的窄亮边。
+    usb = _sleeve(_usb_contour, [
+        (0.03, 2.32), (0.03, 0.27), (0.07, 0.19), (0.14, 0.16),
+        (0.24, 0.16), (0.30, 0.22), (0.34, 0.32), (0.34, 2.32),
+    ])
+    objs.append(create_mesh_obj(f"{prefix}_MicroUSB_Shell", usb, col, mat=mats["dark_gunmetal"]))
+    tongue = rounded_rect_2d(USB_X, USB_Y + 0.19 * MM, 4.83 * MM, 0.59 * MM, 0.13 * MM, 4)
+    tongue_mesh = make_prism_z_bm(tongue, 0.94 * MM, 2.14 * MM, bevel_bot=0.075 * MM)
+    objs.append(create_mesh_obj(f"{prefix}_MicroUSB_Tongue", tongue_mesh, col, mat=mats["cavity_black"]))
 
-    tongue_pts = [(USB_X - 2.2 * MM, USB_Y - 0.30 * MM), (USB_X + 2.2 * MM, USB_Y - 0.30 * MM),
-                  (USB_X + 2.2 * MM, USB_Y + 0.30 * MM), (USB_X - 2.2 * MM, USB_Y + 0.30 * MM)]
-    objs.append(create_mesh_obj(f"{prefix}_MicroUSB_Tongue", make_prism_z_bm(tongue_pts, 0.68 * MM, 1.65 * MM), col, mat=mats["cavity_black"], sharp_deg=35.0))
-
-    # 3.5mm Audio Jack glossy black inner collar extending cleanly to Z=0.18 mm with micro-beveled bottom lip
-    bm_jk = bmesh.new()
-    segs_j = 44
-    ro_j, ri_j = JACK_OD * 0.5 - 0.02 * MM, JACK_ID * 0.5
-    vo_jb = [bm_jk.verts.new((JACK_X + ro_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ro_j * math.sin(2 * math.pi * k / segs_j), 0.18 * MM)) for k in range(segs_j)]
-    vo_jt = [bm_jk.verts.new((JACK_X + ro_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ro_j * math.sin(2 * math.pi * k / segs_j), 2.25 * MM)) for k in range(segs_j)]
-    vi_jb = [bm_jk.verts.new((JACK_X + ri_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ri_j * math.sin(2 * math.pi * k / segs_j), 0.18 * MM)) for k in range(segs_j)]
-    vi_jt = [bm_jk.verts.new((JACK_X + ri_j * math.cos(2 * math.pi * k / segs_j), JACK_Y + ri_j * math.sin(2 * math.pi * k / segs_j), 2.25 * MM)) for k in range(segs_j)]
-    for k in range(segs_j):
-        k2 = (k + 1) % segs_j
-        bm_jk.faces.new([vo_jb[k2], vo_jb[k], vi_jb[k], vi_jb[k2]])
-        bm_jk.faces.new([vo_jt[k], vo_jt[k2], vi_jt[k2], vi_jt[k]])
-        bm_jk.faces.new([vo_jb[k], vo_jb[k2], vo_jt[k2], vo_jt[k]])
-        bm_jk.faces.new([vi_jb[k2], vi_jb[k], vi_jt[k], vi_jt[k2]])
-    bmesh.ops.recalc_face_normals(bm_jk, faces=bm_jk.faces)
-    bm_jk.edges.ensure_lookup_table()
-    edges_bot = [e for e in bm_jk.edges if all(abs(v.co.z - 0.18 * MM) < 1e-6 for v in e.verts)]
-    bmesh.ops.bevel(bm_jk, geom=edges_bot, offset=0.05 * MM, segments=2, affect="EDGES", clamp_overlap=True, profile=0.5)
-    bmesh.ops.recalc_face_normals(bm_jk, faces=bm_jk.faces)
-    objs.append(create_mesh_obj(f"{prefix}_AudioJack_Ring", bm_jk, col, mat=mats["dark_gloss"], sharp_deg=40.0))
-
+    wall = (JACK_OD - JACK_ID) / (2 * MM)
+    jack = _sleeve(_jack_contour, [
+        (0.025, 2.32), (0.025, 0.22), (0.07, 0.13), (0.16, 0.085),
+        (0.33, 0.085), (0.44, 0.12), (wall, 0.46), (wall, 2.32),
+    ])
+    objs.append(create_mesh_obj(f"{prefix}_AudioJack_Ring", jack, col, mat=mats["dark_gloss"]))
     return objs
 
 
+def _usb_contour(inset):
+    return micro_usb_2d(USB_X, USB_Y, USB_W - 2 * inset * MM, USB_H - 2 * inset * MM)
+
+
+def _jack_contour(inset):
+    return circle_2d(JACK_X, JACK_Y, JACK_OD / 2 - inset * MM, 44)
+
+
+def _sleeve(contour, profile):
+    """沿截面连接外壁、端面和内壁。每项为向内偏移和距机底深度，单位毫米。"""
+    bm = bmesh.new()
+    rings = [
+        [bm.verts.new((x, y, z * MM)) for x, y in contour(inset)]
+        for inset, z in profile
+    ]
+    for outer, inner in zip(rings, rings[1:] + rings[:1]):
+        for i in range(len(outer)):
+            bm.faces.new((outer[i-1], outer[i], inner[i], inner[i-1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
 def _clipped_circle_xy(cx: float, cy: float, r: float, y_clip: float, segs: int = 44) -> list:
-    """Return consistent-vertex-count CCW XY contour of circle (cx,cy,r) clipped to y >= y_clip."""
+    """截平耳机孔拱起的前缘，保持每层轮廓点数相同。"""
     sin_a = max(-0.98, min(0.98, (y_clip - cy) / r))
     a0 = math.asin(sin_a)
     a1 = math.pi - a0
@@ -135,19 +132,20 @@ def _clipped_circle_xy(cx: float, cy: float, r: float, y_clip: float, segs: int 
 
 
 def make_jack_boss_bm() -> bmesh.types.BMesh:
-    """Create smooth organic semicircular arch boss around 3.5mm jack behind Y_BACK_BASE."""
+    """靠近底板时逐渐展宽，朝中框一侧截平，参见白色机型第 8 张照片。"""
     y_clip = Y_BACK_BASE + 0.005 * MM
     boss_profile = [
-        (0.00 * MM, 2.76 * MM),
-        (0.04 * MM, 2.94 * MM),
-        (0.11 * MM, 3.09 * MM),
-        (0.22 * MM, 3.19 * MM),
-        (0.38 * MM, 3.24 * MM),
-        (0.62 * MM, 3.25 * MM),
-        (0.95 * MM, 3.22 * MM),
-        (1.35 * MM, 3.16 * MM),
-        (1.80 * MM, 3.04 * MM),
-        (2.25 * MM, 2.82 * MM),
+        (0.00 * MM, 2.63 * MM),
+        (0.02 * MM, 2.78 * MM),
+        (0.07 * MM, 2.93 * MM),
+        (0.14 * MM, 3.06 * MM),
+        (0.21 * MM, 3.24 * MM),
+        (0.26 * MM, 3.46 * MM),
+        (0.34 * MM, 3.62 * MM),
+        (0.55 * MM, 3.68 * MM),
+        (0.88 * MM, 3.56 * MM),
+        (1.32 * MM, 3.18 * MM),
+        (1.76 * MM, 2.84 * MM),
     ]
     bm = bmesh.new()
     loops = []

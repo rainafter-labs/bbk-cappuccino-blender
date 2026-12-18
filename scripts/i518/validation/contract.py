@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """验证层级、按键、锚点、材质及归档文件。"""
 
-from pathlib import Path
 import json
 import math
 import re
 import struct
 import zipfile
+from pathlib import Path
 
 from i518.validation.glb import (
     collect_subtree_node_names,
@@ -18,7 +18,6 @@ from i518.validation.glb import (
     read_glb,
     rotate_vec_by_quat,
 )
-
 
 EXPECTED_KEY_IDS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "STAR", "0", "HASH"]
 EXPECTED_REQUIRED_KEYS = set(EXPECTED_KEY_IDS) | {"OK", "DPAD", "SOFTKEY_L", "SOFTKEY_R"}
@@ -31,7 +30,8 @@ EXPECTED_EXTENSIONS = {
     "KHR_materials_emissive_strength",
     "KHR_materials_unlit",
 }
-EXPECTED_VARIANT_TRIS = 60524
+# 按最终网格统计，包含底板切口与两只插座的内外壁。按键独立核对，避免拆分时丢面。
+EXPECTED_VARIANT_TRIS = 60866
 EXPECTED_KEY_BASE_TRIS = 752
 EXPECTED_KEY_CAP_TRIS = 3296
 
@@ -127,7 +127,7 @@ def verify_export(out_dir: Path, zip_path: Path | None, sums_path: Path | None, 
 
     for variant in ("White", "Black"):
         sub = subtrees[variant]
-        for key_name, spec in manifest["keys"].items():
+        for spec in manifest["keys"].values():
             cap_node_name = spec["node"].replace("{v}", variant)
             base_node_name = spec["baseNode"].replace("{v}", variant)
             for n_name in (cap_node_name, base_node_name):

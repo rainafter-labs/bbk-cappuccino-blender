@@ -52,6 +52,17 @@ KP_WELL_W, KP_WELL_H = 37.44 * MM, 22.14 * MM
 KP_R = 2.05 * MM
 KP_BAR_W = 25.20 * MM
 KP_BAR_ZS = [21.13 * MM, 15.65 * MM, 10.15 * MM]
+# 键帽之间的切缝占用实际宽度，贴图若按等分矩形定位会偏离外侧两列。
+KEY_COLUMNS = ((-18.60 * MM, -6.27 * MM), (-6.13 * MM, 6.13 * MM), (6.27 * MM, 18.60 * MM))
+KEY_ROWS = (
+    (21.20 * MM, 26.60 * MM), (15.72 * MM, 21.06 * MM),
+    (10.22 * MM, 15.58 * MM), (4.70 * MM, 10.08 * MM),
+)
+
+# 由细节图 2、3 的轮廓估算，独立于中框在正视图中的圆角半径。
+SIDE_ROLL = 7.65 * MM
+END_ROLL = 7.15 * MM
+BACK_CROWN = 0.29 * MM
 
 # 从背面观察时，照片右侧对应负 X，参见细节图 2、9。
 CAM_CX, CAM_CZ = +1.25 * MM, 87.95 * MM
@@ -74,15 +85,15 @@ GRIP_W, GRIP_H = 10.20 * MM, 1.15 * MM
 
 # 底部接口的位置以白色 8、黑色 6 为基准，开孔和导出锚点共用坐标。
 Z_SHELL_BOT = 0.25 * MM  # Outer shell/midframe/plate floor flush at Z=0.25 mm; 3.5mm boss arches to Z=0.00
-UBAY_HW_OUTER = 16.65 * MM
-UBAY_Y_BACK_OUTER = 4.90 * MM
-UBAY_R_OUTER = 1.55 * MM
-UBAY_SEAM = 0.09 * MM
+UBAY_HW_OUTER = 17.05 * MM
+UBAY_Y_BACK_OUTER = 5.28 * MM
+UBAY_R_OUTER = 1.85 * MM
+UBAY_SEAM = 0.12 * MM
 UBAY_HW_INNER = UBAY_HW_OUTER - UBAY_SEAM
 UBAY_Y_BACK_INNER = UBAY_Y_BACK_OUTER - UBAY_SEAM
 UBAY_R_INNER = UBAY_R_OUTER - UBAY_SEAM
 
-MIC_X, MIC_Y, MIC_D = -12.95 * MM, +2.45 * MM, 1.25 * MM
-USB_X, USB_Y, USB_W, USB_H = -4.85 * MM, +0.58 * MM, 7.60 * MM, 2.55 * MM
-JACK_X, JACK_Y, JACK_OD, JACK_ID = +6.95 * MM, +1.25 * MM, 4.75 * MM, 3.55 * MM
-LAN_X, LAN_Y, LAN_W, LAN_H = +13.35 * MM, +2.55 * MM, 2.45 * MM, 1.15 * MM
+MIC_X, MIC_Y, MIC_D = -13.12 * MM, 2.87 * MM, 1.45 * MM
+USB_X, USB_Y, USB_W, USB_H = -5.10 * MM, 0.60 * MM, 8.12 * MM, 3.12 * MM
+JACK_X, JACK_Y, JACK_OD, JACK_ID = 6.92 * MM, 1.29 * MM, 5.04 * MM, 3.55 * MM
+LAN_X, LAN_Y, LAN_W, LAN_H = 13.10 * MM, 2.66 * MM, 2.78 * MM, 1.47 * MM

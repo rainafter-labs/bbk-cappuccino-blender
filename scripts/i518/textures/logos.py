@@ -12,7 +12,7 @@ from i518.textures.canvas import _surface_to_png
 
 
 def draw_bbk_logo(ctx: cairo.Context, cx: float, cy: float, width: float, height: float, color: tuple) -> None:
-    """Draw the iconic italicized split-stem BBK logo centered at (cx, cy)."""
+    """以给定中心绘制 BBK 分离式字标。"""
     ctx.save()
     ctx.translate(cx, cy)
     slant = 0.28
@@ -89,7 +89,7 @@ def draw_bbk_logo(ctx: cairo.Context, cx: float, cy: float, width: float, height
 
 
 def generate_front_logo() -> None:
-    """Generate front BBK faceplate graphic matching details/1.jpg (8.38 x 1.80 mm at Z=48.58 mm)."""
+    """前面板字标以细节图 1 的屏幕下沿为定位参考。"""
     W, H = 1024, 2048
     px_per_mm_x = W / 47.0
     px_per_mm_y = H / 113.0
@@ -110,44 +110,33 @@ def generate_front_logo() -> None:
         _surface_to_png(surf, os.path.join(TEX_DIR, f"T_i518_FrontLogo_{variant}.png"))
 
 
-def _draw_srs_vortex_emblem(ctx: cairo.Context, cx: float, cy: float, r_mm: float, ppm: float) -> None:
-    """Draw the authentic SRS Labs orbital vortex emblem: tilted solid oval core +
-    two opposing tapered crescent wave swooshes tilted +32 deg matching details/2.jpg."""
+def draw_srs(ctx):
+    """照细节图 2 描出无衬线的 srs 与双弧，局部坐标单位为毫米。"""
     ctx.save()
-    ctx.translate(cx, cy)
-    R = r_mm * ppm
+    ctx.set_line_width(0.208)
+    ctx.set_line_cap(cairo.LINE_CAP_BUTT)
+    for dx in (0, 1.80):
+        ctx.move_to(dx + 0.87, 0.11)
+        ctx.line_to(dx + 0.40, 0.11)
+        ctx.curve_to(dx + 0.02, 0.11, dx + 0.02, 0.59, dx + 0.40, 0.59)
+        ctx.line_to(dx + 0.56, 0.59)
+        ctx.curve_to(dx + 0.98, 0.59, dx + 0.96, 1.11, dx + 0.56, 1.11)
+        ctx.line_to(dx + 0.05, 1.11)
+    ctx.move_to(1.23, 1.20)
+    ctx.line_to(1.23, 0.48)
+    ctx.curve_to(1.23, 0.18, 1.45, 0.10, 1.76, 0.10)
+    ctx.stroke()
 
-    ctx.scale(1.12, 0.86)
-    ctx.rotate(math.radians(32.0))
-
-    # 1. Central tilted solid oval core
-    ctx.save()
-    ctx.scale(0.30 * R, 0.40 * R)
-    ctx.arc(0.0, 0.0, 1.0, 0.0, 2.0 * math.pi)
+    # 两条轨迹只在尖端交叠，中心圆不跟随外部椭圆缩放。
+    ctx.translate(3.95, 0.54)
+    ctx.arc(0, 0, 0.39, 0, math.tau)
     ctx.fill()
-    ctx.restore()
-
-    # 2. Upper-right tapered crescent wave
-    ctx.new_path()
-    ctx.move_to(-0.74 * R, -0.60 * R)
-    ctx.curve_to(-0.18 * R, -1.12 * R, 0.92 * R, -0.98 * R, 0.96 * R, 0.06 * R)
-    ctx.curve_to(0.94 * R, 0.40 * R, 0.78 * R, 0.64 * R, 0.54 * R, 0.80 * R)
-    ctx.curve_to(0.75 * R, 0.42 * R, 0.74 * R, -0.08 * R, 0.48 * R, -0.48 * R)
-    ctx.curve_to(0.16 * R, -0.84 * R, -0.36 * R, -0.84 * R, -0.74 * R, -0.60 * R)
-    ctx.close_path()
-    ctx.fill()
-
-    # 3. Opposing lower-left tapered crescent wave (180-deg symmetric partner)
-    ctx.save()
-    ctx.rotate(math.pi)
-    ctx.new_path()
-    ctx.move_to(-0.74 * R, -0.60 * R)
-    ctx.curve_to(-0.18 * R, -1.12 * R, 0.92 * R, -0.98 * R, 0.96 * R, 0.06 * R)
-    ctx.curve_to(0.94 * R, 0.40 * R, 0.78 * R, 0.64 * R, 0.54 * R, 0.80 * R)
-    ctx.curve_to(0.75 * R, 0.42 * R, 0.74 * R, -0.08 * R, 0.48 * R, -0.48 * R)
-    ctx.curve_to(0.16 * R, -0.84 * R, -0.36 * R, -0.84 * R, -0.74 * R, -0.60 * R)
-    ctx.close_path()
-    ctx.fill()
-    ctx.restore()
-
+    ctx.rotate(math.radians(-29))
+    for _ in range(2):
+        ctx.move_to(-0.59, -0.49)
+        ctx.curve_to(0.16, -0.94, 1.11, -0.53, 1.06, 0.04)
+        ctx.curve_to(1.03, 0.48, 0.39, 0.71, -0.21, 0.64)
+        ctx.curve_to(0.92, 0.56, 0.91, -0.79, -0.59, -0.49)
+        ctx.fill()
+        ctx.rotate(math.pi)
     ctx.restore()
