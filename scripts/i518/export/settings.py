@@ -4,6 +4,8 @@
 
 import bpy
 
+from i518.cycles import configure_sampling, select_device
+
 KEY_IDS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "STAR", "0", "HASH"]
 VARIANTS = ("White", "Black")
 
@@ -42,23 +44,5 @@ NO_AO_MATERIAL_SUFFIXES = (
 def configure_cycles_bake(samples: int = 32) -> None:
     """配置 Cycles 烘焙引擎与可用设备（优先 GPU，回退 CPU）。"""
     scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples = samples
-    scene.cycles.use_denoising = True
-    try:
-        scene.cycles.denoiser = "OPENIMAGEDENOISE"
-    except Exception:
-        pass
-    scene.cycles.device = "CPU"
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    for dev_type in ("CUDA", "OPTIX", "NONE"):
-        try:
-            prefs.compute_device_type = dev_type
-            prefs.get_devices()
-            if any(d.type != "CPU" for d in prefs.devices):
-                for d in prefs.devices:
-                    d.use = True
-                scene.cycles.device = "GPU"
-                break
-        except Exception:
-            continue
+    configure_sampling(scene, samples)
+    select_device(scene)

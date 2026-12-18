@@ -5,6 +5,7 @@
 import bpy
 from mathutils import Vector
 
+from i518.cycles import select_device
 from i518.geometry.mesh import ensure_collection, link_obj
 from i518.materials.surfaces import _make_pbr_mat
 
@@ -29,18 +30,7 @@ def setup_studio_and_cameras(white_root, black_root):
     scene.cycles.transmission_bounces = 12
     scene.cycles.transparent_max_bounces = 12
 
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    for dev_type in ("CUDA", "OPTIX", "NONE"):
-        try:
-            prefs.compute_device_type = dev_type
-            prefs.get_devices()
-            if any(d.type != "CPU" for d in prefs.devices):
-                for d in prefs.devices:
-                    d.use = True
-                scene.cycles.device = "GPU"
-                break
-        except Exception:
-            continue
+    select_device(scene)
 
     # 环境光提供亚克力的渐变反射，同时保留黑色款的暗部层次。
     world = scene.world or bpy.data.worlds.new("Studio_World")
