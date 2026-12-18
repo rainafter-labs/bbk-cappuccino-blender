@@ -342,7 +342,7 @@ def create_variant_anchors(variant: str) -> dict[str, str]:
         (
             "jack",
             f"{prefix}_Anchor_Jack",
-            Vector((JACK_X, JACK_Y, 0.18 * MM)),
+            Vector((JACK_X, JACK_Y, Z_SHELL_BOT)),
             Vector((0.0, 0.0, -1.0)),
             Vector((0.0, -1.0, 0.0)),
         ),

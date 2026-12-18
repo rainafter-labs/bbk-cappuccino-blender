@@ -31,7 +31,7 @@ EXPECTED_EXTENSIONS = {
     "KHR_materials_unlit",
 }
 # 按最终网格统计，包含底板切口与两只插座的内外壁。按键独立核对，避免拆分时丢面。
-EXPECTED_VARIANT_TRIS = 60866
+EXPECTED_VARIANT_TRIS = 61308
 EXPECTED_KEY_BASE_TRIS = 752
 EXPECTED_KEY_CAP_TRIS = 3296
 

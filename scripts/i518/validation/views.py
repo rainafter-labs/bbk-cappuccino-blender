@@ -203,16 +203,16 @@ def render_validation_views(samples: int = 64, *, shots: set[str] | None = None)
             bot_fill=False,
         )
 
-    # 低角度观察底板接缝和耳机孔拱起，检查是否有意外台阶。
+    # 低角度检查底板接缝与插座边缘是否突出壳面。
     render_shot(
         "dual_back_bottom_check.png",
-        (1200, 720),
-        (0.034, +0.105, +0.014),
-        (0.034, +0.003, +0.008),
+        (1600, 520),
+        (0.034, +0.267, -0.097),
+        (0.034, +0.003, +0.006),
         lens=85.0,
         show_w=True,
         show_b=True,
-        show_floor=True,
+        show_floor=False,
         bot_fill=True,
     )
 

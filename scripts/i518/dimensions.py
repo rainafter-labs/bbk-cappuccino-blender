@@ -86,7 +86,7 @@ GRIP_CX, GRIP_CZ = 0.0 * MM, 10.65 * MM
 GRIP_W, GRIP_H = 10.20 * MM, 1.15 * MM
 
 # 底部接口的位置以白色 8、黑色 6 为基准，开孔和导出锚点共用坐标。
-Z_SHELL_BOT = 0.25 * MM  # Outer shell/midframe/plate floor flush at Z=0.25 mm; 3.5mm boss arches to Z=0.00
+Z_SHELL_BOT = 0.25 * MM  # 中框与底板共用的底面基准
 UBAY_HW_OUTER = 17.05 * MM
 UBAY_Y_BACK_OUTER = 5.28 * MM
 UBAY_R_OUTER = 1.85 * MM

@@ -12,6 +12,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from i518 import dimensions as d
+from i518.geometry.profiles import bottom_surface_z
 from i518.paths import TEX_DIR
 
 
@@ -33,14 +34,48 @@ def check_ports(variant):
         "BottomPortPlate",
         "MidFrameBand",
         "MicroUSB_Shell",
+        "MicroUSB_Lip",
         "MicroUSB_Tongue",
         "AudioJack_Ring",
+        "AudioJack_Lip",
     ):
         check_geometry(bpy.data.objects[prefix + part])
 
     # 在成品上从外侧投射射线。即使每个零件单独都闭合，错位的中框仍可能堵住开口。
     graph = bpy.context.evaluated_depsgraph_get()
     root = bpy.data.objects[f"Root_BBK_i518_{variant}"]
+    plate = bpy.data.objects[prefix + "BottomPortPlate"]
+    assert min(v.co.z for v in plate.data.vertices) >= d.Z_SHELL_BOT - 1e-7
+    # 沿横截面分别采样塑料和深色卷边。再检查整圈，避免靠背壳的一侧穿出弧面。
+    # 在靠背壳一侧采样齐平区，防止孔座随背壳一起收弧或再次突出底面。
+    for dx in (-1, 0, 1):
+        dy = ((d.JACK_OD / 2 + 0.08 * d.MM) ** 2 - (dx * d.MM) ** 2) ** 0.5
+        origin = root.matrix_world @ Vector((d.JACK_X + dx * d.MM, d.JACK_Y + dy, -d.MM))
+        hit, location, _, _, first, _ = bpy.context.scene.ray_cast(graph, origin, Vector((0, 0, 1)))
+        assert hit and first == plate and abs(location.z - d.Z_SHELL_BOT) < 0.005 * d.MM, (dx, location)
+
+    for x, y, width, lip, socket, offsets in (
+        (d.JACK_X, d.JACK_Y, d.JACK_OD, "AudioJack_Lip", "AudioJack_Ring", (0.20, 0.49)),
+        (d.USB_X, d.USB_Y, d.USB_W, "MicroUSB_Lip", "MicroUSB_Shell", (0.09, 0.25)),
+    ):
+        assert bpy.data.objects[prefix + lip].active_material == plate.active_material
+        for part, inset in zip((lip, socket), offsets, strict=True):
+            obj = bpy.data.objects[prefix + part]
+            for vertex in obj.data.vertices:
+                px, py, pz = vertex.co
+                surface = d.Z_SHELL_BOT if lip == "AudioJack_Lip" else bottom_surface_z(px, py)
+                assert pz > surface, (part, vertex.co)
+            px = x + width / 2 - inset * d.MM
+            origin = root.matrix_world @ Vector((px, y, -d.MM))
+            hit, location, _, _, first, _ = bpy.context.scene.ray_cast(graph, origin, Vector((0, 0, 1)))
+            assert hit and first == obj, (part, first and first.name)
+            surface = d.Z_SHELL_BOT if lip == "AudioJack_Lip" else bottom_surface_z(px, y)
+            depth = (location.z - surface) / d.MM
+            if part == lip:
+                assert 0 < depth < 0.25, (part, depth)
+            else:
+                assert 0.30 < depth < 0.50, (part, depth)
+
     for x, y, target in (
         (d.LAN_X, d.LAN_Y, "LanCavity"),
         (d.MIC_X, d.MIC_Y, "MicCavity"),

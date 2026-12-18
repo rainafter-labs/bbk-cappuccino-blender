@@ -52,7 +52,7 @@ flowchart LR
 
 ### Rear Shell and Bottom Ports
 
-The rear shell is a single continuous surface. The complete shell is generated first, and the bottom port panel is cut from that surface, so the panel meets the shell without a step. The bottom arches downward only at the `3.5 mm` headphone jack; the rest stays flush.
+The bottom port panel is cut from the rear shell. A narrow flat area around the `3.5 mm` headphone jack sits flush with the bottom of the mid-frame and rounds into the rear shell. The Micro-USB opening follows the shell curvature. Both ports have body-colored lips that taper into slightly recessed sockets.
 
 A `0.12 mm` U-shaped gap runs along the left, top, and right edges of the shell and continues onto the rear. Two notches in the bottom of the mid-frame clear the Micro-USB port and the headphone jack, leaving a continuous copper or orange edge on the front.
 

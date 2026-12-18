@@ -113,6 +113,20 @@ def micro_usb_2d(cx: float, cy: float, w: float, h: float) -> list:
     return points
 
 
+def bottom_surface_z(x: float, y: float) -> float:
+    """在底板范围反求背壳弧面的高度，中框一侧沿用平直底面。"""
+    if y <= Y_BACK_BASE:
+        return Z_SHELL_BOT
+    low, high = Z_SHELL_BOT, Z_SHELL_BOT + END_ROLL
+    for _ in range(16):
+        mid = (low + high) / 2
+        if back_surface_y(x, mid) < y:
+            low = mid
+        else:
+            high = mid
+    return (low + high) / 2
+
+
 def back_surface_y(x: float, z: float) -> float:
     """背盖高度。侧边与端部使用不同收弧宽度，四角连续混合。"""
     half_h = (H - Z_SHELL_BOT) / 2
