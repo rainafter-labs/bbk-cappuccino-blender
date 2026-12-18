@@ -54,7 +54,7 @@ flowchart LR
 
 The rear shell is a single continuous surface. The complete shell is generated first, and the bottom port panel is cut from that surface, so the panel meets the shell without a step. The bottom arches downward only at the `3.5 mm` headphone jack; the rest stays flush.
 
-A `0.09 mm` U-shaped gap runs along the left, top, and right edges of the shell and continues onto the rear. Two notches in the bottom of the mid-frame clear the Micro-USB port and the headphone jack, leaving a continuous copper or orange edge on the front.
+A `0.12 mm` U-shaped gap runs along the left, top, and right edges of the shell and continues onto the rear. Two notches in the bottom of the mid-frame clear the Micro-USB port and the headphone jack, leaving a continuous copper or orange edge on the front.
 
 The keypad uses a layered construction: the numeric keys and softkeys each combine a base and a clear cap, and the D-pad stacks an outer ring, a base, a clear cover, and the OK key coaxially. Lettering is provided by textures rather than geometry.
 
@@ -80,7 +80,7 @@ The script sets `FONTCONFIG_FILE` to `assets/fonts/fonts.conf`, restricting font
 
 The validation script checks OptiX and then CUDA. It uses the CPU if no compatible GPU is available or if you set `CUDA_VISIBLE_DEVICES=""`.
 
-By default, `render_validation.py` renders 23 views in `validation/` at 64 samples with OpenImageDenoise and focal lengths of `68–100 mm`. Straight-on, oblique and side macro views of each rear camera show the inner rim, reflections and lens occlusion. The script copies 8 previews to `docs/assets/`. With a complete set of reference photos in `assets/references/`, Pillow also creates 6 comparison boards and a showcase sheet.
+By default, `render_validation.py` renders 25 views in `validation/` at 64 samples with OpenImageDenoise and focal lengths of `68–100 mm`. Straight-on, oblique and side macro views of each rear camera show the inner rim, reflections and lens occlusion. The script copies 8 previews to `docs/assets/`. With a complete set of reference photos in `assets/references/`, Pillow also creates 6 comparison boards and a showcase sheet.
 
 Board labels use Noto Sans SC Bold, with Liberation Sans Bold as fallback; both fonts are bundled with the repository.
 
@@ -98,6 +98,8 @@ Board labels use Noto Sans SC Bold, with Liberation Sans Bold as fallback; both 
 
 ## Project Layout
 
+The [model maintenance guide (Chinese)](docs/modeling.md) covers module boundaries, reference photographs, coordinate conventions and regression checks.
+
 - `i518.blend`: Blender scene with both colorways, lights, and cameras; textures are packed into the file.
 - `scripts/build_i518.py`: Builds the model, materials, lights, and cameras.
 - `scripts/generate_textures.py`: Generates the 13 textures with Cairo.
@@ -107,8 +109,8 @@ Board labels use Noto Sans SC Bold, with Liberation Sans Bold as fallback; both 
 - `textures/`: `T_i518_*.png` textures.
 - `docs/assets/`: 8 preview renders shown in the README (synced automatically by `render_validation.py`).
 - `assets/fonts/`: 3 SIL Open Font License 1.1 fonts (`LiberationSans-Regular.ttf`, `LiberationSans-Bold.ttf`, `NotoSansSC-Bold.otf`), `fonts.conf`, `OFL.txt`, and `NOTICE.txt`.
-- `assets/references/` (local-only, gitignored): Reference photos directory; not distributed in this repository.
-- `validation/` holds 23 rendered views, a showcase sheet and comparison boards. Git ignores this local directory.
+- `assets/references/` contains local reference photographs under `white/`, `black/` and `details/`. Git ignores this directory.
+- `validation/` holds 25 rendered views, a showcase sheet and comparison boards. Git ignores this local directory.
 - `dist/` (local-only, gitignored): Web asset export outputs; not committed to Git and distributed via GitHub Release attachments.
 - `.blender_project/project.toml`: Blender project metadata.
 - `AGENTS.md`, `.agents/skills/`: Collaboration rules and commit-message skills.
@@ -146,7 +148,7 @@ Clears the previous `BBK_i518_White`, `BBK_i518_Black`, and `Studio_Lookdev` col
 blender --background i518.blend --python scripts/render_validation.py
 ```
 
-The script renders all 23 views by default and restores the scene camera, resolution and sampling settings. The lens count and internal dimensions are visual approximations based on reference photographs.
+The script renders all 25 views by default and restores the scene camera, resolution and sampling settings. The lens count and internal dimensions are visual approximations based on reference photographs.
 
 After changing textures, run steps 1 → 2 → 3 in order. Replacing files in `textures/` does not update the textures packed in the `.blend`; rebuilding without re-rendering will not reveal visual regressions.
 
@@ -191,9 +193,9 @@ The exported bundle targets real-time 3D frontends (such as the `bbk-cappuccino`
 | Output | Content |
 | --- | --- |
 | Single-colorway views | 4 images each for white and black: front, back, right side, bottom |
-| Detail macros | Keypad close-ups for both colorways, white left profile, angled screen, bottom 3/4, rear-bottom 3/4, dual-unit bottom check |
+| Detail macros | Keypad, rear lettering and three lens views per colorway, plus the white profile, angled display, two bottom angles and a dual-unit base check |
 | Dual hero views | `hero_dual_front.png`, `hero_dual_back.png` |
-| Photo comparisons | 5 boards covering the front, rear, keypad, screen side, and bottom when `assets/references/` is present locally |
+| Photo comparisons | 6 boards covering the front, rear, keypad, screen side, bottom and camera when reference photos are available |
 | Showcase sheet | `hero_showcase.png` |
 
 Full local validation outputs reside in `validation/` (gitignored, not distributed in this repository) using the `white_`, `black_`, `compare_`, or `hero_` prefix; only the 8 preview renders used in the README are committed under `docs/assets/`.

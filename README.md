@@ -54,7 +54,7 @@ flowchart LR
 
 背壳为一整块连续曲面。构建时先生成完整的背壳基体，再由该曲面切出底部接口面板，使底板与背壳自然衔接，不产生台阶。底部仅在 `3.5 mm` 耳机孔处向下拱起，其余区域保持平齐。
 
-背壳左、上、右三边保留 `0.09 mm` 的 U 形细缝，延伸至背面。中框底部设有两个缺口，分别让出 Micro-USB 与耳机孔，正面保留连续的铜色或橙色边。
+背壳左、上、右三边保留 `0.12 mm` 的 U 形细缝，延伸至背面。中框底部设有两个缺口，分别让出 Micro-USB 与耳机孔，正面保留连续的铜色或橙色边。
 
 键盘采用分层结构：数字键与软键均由底座和透明键帽组成，方向键由外环、底座、透明盖与 OK 键同轴叠合。字印由纹理提供，不通过几何雕刻实现。
 
@@ -80,7 +80,7 @@ flowchart LR
 
 渲染脚本依次探测 OptiX 和 CUDA，找不到兼容的 GPU 或设置了 `CUDA_VISIBLE_DEVICES=""` 时使用 CPU。
 
-`render_validation.py` 默认使用 64 次采样与 OpenImageDenoise，在 `validation/` 目录渲染 23 张机位图，焦距覆盖 `68–100 mm`。两种配色均包含摄像头正视、斜视和侧视微距，便于检查金属内环宽度、镜片反光与遮挡。脚本会将 8 张预览图同步至 `docs/assets/`。本地 `assets/references/` 中的参考照片齐全时，Pillow 还会合成 6 张照片对照板与 1 张展示板。
+`render_validation.py` 默认使用 64 次采样与 OpenImageDenoise，在 `validation/` 目录渲染 25 张机位图，焦距覆盖 `68–100 mm`。两种配色均包含摄像头正视、斜视和侧视微距，便于检查金属内环宽度、镜片反光与遮挡。脚本会将 8 张预览图同步至 `docs/assets/`。本地 `assets/references/` 中的参考照片齐全时，Pillow 还会合成 6 张照片对照板与 1 张展示板。
 
 对照板标签优先使用 Noto Sans SC Bold，缺失时回退 Liberation Sans Bold；两种字体均随仓库提供。
 
@@ -98,6 +98,8 @@ flowchart LR
 
 ## 目录结构
 
+[模型维护指南](docs/modeling.md) 说明模块职责、实机照片与参数的对应关系，以及贴图、场景和导出的验证步骤。
+
 - `i518.blend`：Blender 场景，包含两种配色、灯光与相机；纹理已打包进文件。
 - `scripts/build_i518.py`：生成模型、材质、灯光与相机。
 - `scripts/generate_textures.py`：使用 Cairo 生成 13 张纹理。
@@ -107,8 +109,8 @@ flowchart LR
 - `textures/`：`T_i518_*.png` 纹理。
 - `docs/assets/`：README 中展示的 8 张预览渲染图（由 `render_validation.py` 自动同步）。
 - `assets/fonts/`：3 个 SIL Open Font License 1.1 开源字体（`LiberationSans-Regular.ttf`、`LiberationSans-Bold.ttf`、`NotoSansSC-Bold.otf`）、`fonts.conf`、`OFL.txt` 与 `NOTICE.txt`。
-- `assets/references/`（仅本地，已 `.gitignore`）：参考照片目录，不随仓库分发。
-- `validation/`（仅本地，已 `.gitignore`）保存 23 张机位图、展示板与对照板，不随仓库分发。
+- `assets/references/`（仅本地，已忽略）保存实机参考照片，目录为 `white/`、`black/` 和 `details/`。
+- `validation/`（仅本地，已 `.gitignore`）保存 25 张机位图、展示板与对照板，不随仓库分发。
 - `dist/`（仅本地，已 `.gitignore`）：Web 资产包导出产物目录，不随仓库提交，以 GitHub Release 附件形式发布。
 - `.blender_project/project.toml`：Blender 项目信息。
 - `AGENTS.md`、`.agents/skills/`：协作规范与提交信息技能。
@@ -146,7 +148,7 @@ blender --background --python scripts/build_i518.py
 blender --background i518.blend --python scripts/render_validation.py
 ```
 
-默认渲染全部 23 个机位，再恢复场景相机、分辨率与采样设置。镜组的片数与内部尺寸按真机外观建模，供渲染使用。
+默认渲染全部 25 个机位，再恢复场景相机、分辨率与采样设置。镜组的片数与内部尺寸按真机外观建模，供渲染使用。
 
 修改纹理后，应按 1 → 2 → 3 的顺序重新执行。仅替换 `textures/` 中的文件不会更新 `.blend` 内已打包的纹理；仅重建模型而不重新渲染，则无法发现视觉回归。
 
@@ -191,9 +193,9 @@ python3 scripts/verify_web_export.py --dir dist/web --zip dist/bbk-i518-web-1.0.
 | 输出 | 内容 |
 | --- | --- |
 | 单色整机 | 白色与黑色各 4 张：正面、背面、右侧、底部 |
-| 细节特写 | 两种配色的键盘微距、白色左侧面、屏幕斜视、底部 3/4、背面 3/4、双机底部检查 |
+| 细节特写 | 两款机型的键盘、背面字带和三组镜头微距，另含白色机型侧面、屏幕斜视、底部前后斜视和双机底部检查 |
 | 双机主视觉 | `hero_dual_front.png`、`hero_dual_back.png` |
-| 照片对照 | 本地存在 `assets/references/` 时生成 5 张，覆盖正面、背面、键盘、屏幕侧面与底部 |
+| 照片对照 | 本地参考照片齐全时生成 6 张，覆盖正面、背面、键盘、屏幕侧面、底部和摄像头 |
 | 展示板 | `hero_showcase.png` |
 
 完整验证图位于本地 `validation/`（已忽略，不随仓库提交），文件名前缀为 `white_`、`black_`、`compare_` 或 `hero_`；仓库仅在 `docs/assets/` 保留 README 展示所需的 8 张预览渲染图。
