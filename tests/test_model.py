@@ -61,6 +61,39 @@ def mask(name, variant):
 
 
 class PrintTest(unittest.TestCase):
+    def test_input_strokes_and_zero_icon(self):
+        image = mask("Keypad", "White")
+        ppm = image.width / (d.KP_W / d.MM)
+
+        def mark(row, column, left, top, right, bottom):
+            cx = image.width / 2 + sum(d.KEY_COLUMNS[column]) / (2 * d.MM) * ppm
+            cy = image.height / 2 + (d.KP_CZ - sum(d.KEY_ROWS[row]) / 2) / d.MM * ppm
+            return image.crop((cx + left * ppm, cy + top * ppm, cx + right * ppm, cy + bottom * ppm))
+
+        # 横的收笔比中段粗，撇的末端收尖。直接检查打包前的像素覆盖宽度。
+        horizontal = mark(0, 0, 0.7, -0.5, 2.5, 0.5)
+        falling = mark(0, 2, 3.5, -0.5, 4.7, 0.8)
+        def ink_at(glyph, fraction):
+            x = round(glyph.width * fraction)
+            return sum(glyph.getpixel((x, y)) for y in range(glyph.height))
+
+        for glyph, thick, thin in ((horizontal, 0.90, 0.50), (falling.rotate(90, expand=True), 0.21, 0.86)):
+            glyph = glyph.crop(glyph.getbbox())
+            self.assertGreater(ink_at(glyph, thin), 0)
+            self.assertGreater(ink_at(glyph, thick), 1.35 * ink_at(glyph, thin))
+
+        sizes = []
+        for y in (-0.9, 0.05):
+            for x in (0.55, 1.54):
+                square = mark(3, 1, x, y, x + 0.98, y + 0.94)
+                self.assertIsNotNone(square.getbbox())
+                box = square.crop(square.getbbox())
+                self.assertAlmostEqual(box.width, box.height, delta=1)
+                self.assertEqual(box.getpixel((box.width // 2, box.height // 2)), 0)
+                sizes.append(box.width)
+        self.assertGreater(sizes[0], 1.2 * max(sizes[1:]))
+        self.assertLessEqual(max(sizes[1:]) - min(sizes[1:]), 1)
+
     def test_key_faces_have_clear_margins(self):
         image = mask("Keypad", "White")
         self.assertIsNone(ImageChops.difference(image, mask("Keypad", "Black")).getbbox())

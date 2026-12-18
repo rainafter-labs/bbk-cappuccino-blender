@@ -26,30 +26,54 @@ LEGENDS = {
 INK = {"White": (0.43, 0.248, 0.15), "Black": (0.89, 0.90, 0.92)}
 
 
-def draw_mark(ctx, key):
-    """按实机顺序绘制横、竖、撇、点、折与底排功能符号。"""
-    ctx.set_line_width(0.155)
-    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+def draw_input_stroke(ctx, key):
+    """沿墨迹外廓画横、竖、撇、点、折，保留起收笔的顿挫和撇尖。"""
     if key == "1":
-        ctx.move_to(0.95, 0.14)
-        ctx.line_to(2.20, 0.10)
+        ctx.move_to(0.86, 0.01)
+        ctx.curve_to(1.05, 0.10, 1.53, 0.06, 1.93, 0.02)
+        ctx.line_to(2.10, -0.03)
+        ctx.curve_to(2.21, 0.00, 2.34, 0.12, 2.23, 0.17)
+        ctx.curve_to(1.95, 0.15, 1.32, 0.17, 1.03, 0.23)
+        ctx.curve_to(0.95, 0.23, 0.87, 0.11, 0.86, 0.01)
     elif key == "2":
-        ctx.move_to(3.87, -0.35)
-        ctx.line_to(3.99, 0.74)
+        ctx.move_to(3.72, -0.43)
+        ctx.curve_to(3.80, -0.46, 3.97, -0.39, 4.00, -0.31)
+        ctx.curve_to(3.95, -0.14, 4.02, 0.34, 4.03, 0.57)
+        ctx.curve_to(4.04, 0.72, 4.00, 0.82, 3.96, 0.86)
+        ctx.curve_to(3.87, 0.79, 3.85, 0.68, 3.86, 0.56)
+        ctx.line_to(3.81, -0.21)
+        ctx.curve_to(3.80, -0.31, 3.77, -0.37, 3.72, -0.43)
     elif key == "3":
-        ctx.move_to(4.42, -0.28)
-        ctx.curve_to(4.34, 0.07, 4.08, 0.42, 3.78, 0.59)
+        ctx.move_to(4.30, -0.39)
+        ctx.curve_to(4.41, -0.36, 4.55, -0.23, 4.52, -0.13)
+        ctx.line_to(4.43, -0.02)
+        ctx.curve_to(4.24, 0.33, 3.93, 0.55, 3.63, 0.63)
+        ctx.curve_to(3.98, 0.38, 4.36, -0.09, 4.30, -0.39)
     elif key == "4":
-        ctx.move_to(3.04, -0.26)
-        ctx.curve_to(3.48, -0.13, 3.84, 0.24, 3.69, 0.46)
-        ctx.close_path()
-        ctx.fill()
+        ctx.move_to(2.99, -0.32)
+        ctx.curve_to(3.33, -0.22, 3.80, 0.03, 3.79, 0.34)
+        ctx.curve_to(3.78, 0.54, 3.62, 0.53, 3.54, 0.38)
+        ctx.curve_to(3.40, 0.09, 3.20, -0.10, 2.99, -0.32)
     elif key == "5":
-        ctx.move_to(3.32, -0.15)
-        ctx.line_to(4.35, -0.24)
-        ctx.line_to(4.54, -0.10)
-        ctx.line_to(4.33, 0.26)
-    elif key == "*":
+        ctx.move_to(3.21, -0.26)
+        ctx.curve_to(3.35, -0.18, 3.87, -0.26, 4.18, -0.30)
+        ctx.line_to(4.33, -0.38)
+        ctx.curve_to(4.44, -0.35, 4.63, -0.17, 4.62, -0.10)
+        ctx.curve_to(4.50, -0.03, 4.37, 0.16, 4.21, 0.32)
+        ctx.line_to(4.31, -0.14)
+        ctx.curve_to(4.05, -0.14, 3.61, -0.07, 3.38, -0.02)
+        ctx.curve_to(3.30, -0.02, 3.22, -0.16, 3.21, -0.26)
+    ctx.close_path()
+    ctx.fill()
+
+
+def draw_mark(ctx, key):
+    if key in "12345":
+        draw_input_stroke(ctx, key)
+        return
+
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    if key == "*":
         ctx.set_line_width(0.20)
         ctx.move_to(0.54, 0.03)
         ctx.line_to(1.64, 0.03)
@@ -57,9 +81,15 @@ def draw_mark(ctx, key):
         ctx.line_to(1.09, 0.60)
     elif key == "0":
         ctx.set_line_width(0.132)
-        for x in (0.84, 1.71):
-            for y in (-0.73, 0.16):
-                ctx.rectangle(x, y, 0.57, 0.57)
+        # 左上方框较大，同排底边对齐，同列中心对齐。
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        for cx, bottom, side in (
+            (1.09, -0.07, 0.70),
+            (1.99, -0.07, 0.51),
+            (1.09, 0.74, 0.51),
+            (1.99, 0.74, 0.51),
+        ):
+            ctx.rectangle(cx - side / 2, bottom - side, side, side)
     elif key == "#":
         ctx.set_line_width(0.108)
         ctx.move_to(0.34, -0.93)
