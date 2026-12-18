@@ -11,7 +11,7 @@ from i518.textures.canvas import _surface_to_png
 
 
 def generate_screen_textures() -> None:
-    """Generate 480x640 (2x native 240x320 QVGA) clock standby screen matching white/2.webp."""
+    """按原生分辨率的两倍绘制时钟，缩小时保留笔画边缘。"""
     W, H = 480, 640
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     ctx = cairo.Context(surf)

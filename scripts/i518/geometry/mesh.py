@@ -25,7 +25,7 @@ def link_obj(ob, col):
 
 
 def _assign_tangent_uv_face(f, uv_layer, center_uv=(0.5, 0.5), box_span: float = 0.90):
-    """Project face loops orthogonally onto the face's own tangent plane so UV area is strictly positive."""
+    """将面投影到自身切平面，防止与主投影方向平行的侧壁产生零面积 UV。"""
     n = f.normal
     if n.length_squared < 1e-12:
         t1 = Vector((1.0, 0.0, 0.0))
@@ -45,7 +45,7 @@ def _assign_tangent_uv_face(f, uv_layer, center_uv=(0.5, 0.5), box_span: float =
 
 
 def finish_mesh(ob, sharp_deg: float = 38.0, weighted_normal: bool = True):
-    """Ensure outward normals, clean degenerate geometry, sharp edge attrs, smooth shading, and UV map."""
+    """清除退化几何，统一朝外法线，并按面夹角标记锐边。"""
     me = ob.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -103,7 +103,7 @@ def create_mesh_obj(name: str, bm: bmesh.types.BMesh, col, mat=None, sharp_deg: 
 
 
 def apply_boolean_ops(target_ob, cutter_ops: list, solver: str = "EXACT"):
-    """Apply DIFFERENCE/UNION booleans cleanly using temp_override and delete operand objects."""
+    """在目标物体上下文中提交布尔操作，完成后移除临时切割体。"""
     for idx, (op_type, cut_ob) in enumerate(cutter_ops):
         mod = target_ob.modifiers.new(f"Bool_{idx}", "BOOLEAN")
         mod.operation = op_type
@@ -115,8 +115,7 @@ def apply_boolean_ops(target_ob, cutter_ops: list, solver: str = "EXACT"):
 
 
 def project_planar_uv(ob, axis: str, x0: float, x1: float, z0: float, z1: float, flip_x: bool = False):
-    """Assign world-locked planar UVs on target -Y/+Y faces; park side faces with positive-area
-    tangent micro-UVs inside the transparent [0.004..0.024] corner so decals never bleed."""
+    """正反面按装配坐标投影，侧壁映入贴图的透明角落，防止字印沿侧壁重复。"""
     me = ob.data
     bm = bmesh.new()
     bm.from_mesh(me)

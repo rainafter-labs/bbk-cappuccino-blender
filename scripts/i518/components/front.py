@@ -60,13 +60,13 @@ def build_front(prefix, col, mats, is_black):
     body_cz = Z_SHELL_BOT + body_h * 0.5
     dpad_well_d = DPAD_WELL_D_B if is_black else DPAD_WELL_D_W
 
-    # 1. FrontTrimRim (47.0 x 112.86 outer starting Z=0.14, 45.65 x 111.51 inner -> crisp 0.675mm chrome-copper rim)
+    # 前饰边与壳体共用轮廓中心，底边随底板起点调整。
     rim_outer = rounded_rect_2d(0.0, body_cz, W, body_h, R_CORNER, 12)
     rim_inner = rounded_rect_2d(0.0, body_cz, 45.65 * MM, body_h - 1.35 * MM, 2.75 * MM, 12)
     bm_rim = make_ring_y_bm(rim_outer, rim_inner, Y_FRONT, Y_RIM_BACK, bevel_front=0.18 * MM, segs=2)
     objs.append(create_mesh_obj(f"{prefix}_FrontTrimRim", bm_rim, col, mat=mats["trim_rim"], sharp_deg=35.0))
 
-    # 2. FrontGlass (continuous clear acrylic over LCD & upper faceplate; tight 0.05 mm inside rim)
+    # 整片亚克力盖板与饰边之间留出装配间隙。
     gl_pts = rounded_rect_2d(0.0, body_cz, 45.55 * MM, body_h - 1.45 * MM, 2.70 * MM, 12)
     bm_gl = make_prism_y_bm(gl_pts, Y_FRONT, Y_GLASS_BACK, bevel_front=0.08 * MM, segs=2)
     ob_gl = create_mesh_obj(f"{prefix}_FrontGlass", bm_gl, col, mat=mats["front_glass"], sharp_deg=35.0, weighted_normal=False)
@@ -84,7 +84,7 @@ def build_front(prefix, col, mats, is_black):
     ob_gl.visible_shadow = False
     objs.append(ob_gl)
 
-    # 3. FrontShell (47.0 x 112.86 mm, Y in [-6.34 .. -2.28], hairline micro-bevel 0.10mm seams!)
+    # 前壳与盖板厚度不同，分别切孔以保留按键孔内壁。
     bm_sh = make_prism_y_bm(rounded_rect_2d(0.0, body_cz, W, body_h, R_CORNER, 12), Y_SHELL_FRONT, Y_SHELL_BACK, bevel_front=0.10 * MM, bevel_back=0.10 * MM, segs=2)
     ob_sh = create_mesh_obj(f"{prefix}_FrontShell", bm_sh, col, mat=mats["front_face"], sharp_deg=35.0, weighted_normal=False)
     shell_cuts = [
@@ -100,7 +100,7 @@ def build_front(prefix, col, mats, is_black):
     project_planar_uv(ob_sh, "-Y", -HALF_W, HALF_W, 0.0, H, flip_x=False)
     objs.append(ob_sh)
 
-    # 4. Non-Laminated Recessed Screen + Matte Black Inner Bezel Cavity + Earpiece Halo & Mesh
+    # 显示区与听筒均位于表面盖板下方。
     # 非全贴合屏幕的盖板与 LCD 之间有空气层，斜视时靠黑色内壁遮住壳体内部。
     bezel_outer = rounded_rect_2d(SCR_CX, SCR_CZ, SCR_WIN_W - 0.02 * MM, SCR_WIN_H - 0.02 * MM, 0.22 * MM, 4)
     bezel_inner = rounded_rect_2d(SCR_CX, SCR_CZ, SCR_LCD_W, SCR_LCD_H, 0.08 * MM, 4)
@@ -109,13 +109,13 @@ def build_front(prefix, col, mats, is_black):
     ob_bezel.visible_shadow = False
     objs.append(ob_bezel)
 
-    # 4b. Recessed 2.4" QVGA Active Display at Y = [-5.64 .. -5.20] (0.70 mm behind FrontShell, 1.16 mm beneath FrontGlass)
+    # 液晶面略宽于开窗，防止斜视时出现漏光边缘。
     bm_scr = make_prism_y_bm(rounded_rect_2d(SCR_CX, SCR_CZ, SCR_LCD_W + 0.16 * MM, SCR_LCD_H + 0.16 * MM, 0.05 * MM, 3), Y_LCD_FRONT, -5.20 * MM)
     ob_scr = create_mesh_obj(f"{prefix}_ScreenLCD", bm_scr, col, mat=mats["screen"], sharp_deg=35.0)
     project_planar_uv(ob_scr, "-Y", SCR_CX - SCR_LCD_W * 0.5, SCR_CX + SCR_LCD_W * 0.5, SCR_CZ - SCR_LCD_H * 0.5, SCR_CZ + SCR_LCD_H * 0.5, flip_x=False)
     objs.append(ob_scr)
 
-    # 4b. Contoured Earpiece Bezel Collar (>=0.28mm radial wall) + Dark Acoustic Mesh sitting cleanly behind Collar
+    # 听筒网面后移，保留护圈的侧壁厚度。
     ear_o = pill_2d(EAR_CX, EAR_CZ, EAR_W + 0.58 * MM, EAR_H + 0.58 * MM, 0.0, 10)
     ear_i = pill_2d(EAR_CX, EAR_CZ, EAR_W, EAR_H, 0.0, 10)
     bm_ear_rim = make_ring_y_bm(ear_o, ear_i, -6.48 * MM, -5.92 * MM, bevel_front=0.14 * MM, segs=2)

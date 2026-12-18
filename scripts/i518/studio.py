@@ -22,7 +22,7 @@ def setup_studio_and_cameras(white_root, black_root):
         pass
     scene.view_settings.exposure = 0.0
 
-    # High bounce budget so 2-layer crystal keycaps + FrontGlass never terminate dark
+    # 键帽和前盖有多层透射，反弹上限过低会提前终止光线，导致边缘发黑。
     scene.cycles.max_bounces = 12
     scene.cycles.diffuse_bounces = 4
     scene.cycles.glossy_bounces = 8
@@ -42,7 +42,7 @@ def setup_studio_and_cameras(white_root, black_root):
         except Exception:
             continue
 
-    # Clean studio world so glossy acrylic reflects soft bright studio gradients without washing Black obsidian
+    # 环境光提供亚克力的渐变反射，同时保留黑色款的暗部层次。
     world = scene.world or bpy.data.worlds.new("Studio_World")
     scene.world = world
     bg = next((n for n in world.node_tree.nodes if n.type == "BACKGROUND"), None)

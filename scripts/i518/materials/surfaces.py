@@ -49,7 +49,7 @@ def _make_pbr_mat(name: str, base_color, metallic: float = 0.0, roughness: float
 def _make_graphic_overlay_mat(name: str, base_color, tex_file: str, metallic: float = 0.0,
                               roughness: float = 0.14, coat: float = 0.9, coat_rough: float = 0.04,
                               ink_roughness: float = 0.24) -> bpy.types.Material:
-    """Layer crisp RGBA decal graphics cleanly onto a physical base plastic material."""
+    """用丝印透明度混合底色和油墨，同时保留塑料表面的物理属性。"""
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -78,8 +78,7 @@ def _make_graphic_overlay_mat(name: str, base_color, tex_file: str, metallic: fl
 
 
 def _make_optical_acrylic_mat(name: str, ior: float = 1.49, roughness: float = 0.015) -> bpy.types.Material:
-    """Crisp thin optical acrylic sheet: front Fresnel reflection + transparent transmission;
-    backfacing/shadow/diffuse rays bypass 100% transparent to eliminate internal TIR blackening."""
+    """盖板正面保留菲涅耳反射，背面与阴影光线直接透过，避免内部全反射形成黑边。"""
     mat = bpy.data.materials.new(name)
     mat.surface_render_method = "BLENDED"
     nt = mat.node_tree
@@ -122,9 +121,7 @@ def _make_optical_acrylic_mat(name: str, ior: float = 1.49, roughness: float = 0
 
 
 def _make_crystal_keycap_mat(name: str, is_black: bool) -> bpy.types.Material:
-    """Two-layer PMMA crystal keycap shader: front surface refracts cleanly (72% Refraction + 28% Transparent)
-    with bright Fresnel bevel highlights; Backfacing/Shadow/Diffuse rays bypass 100% Transparent to
-    prevent internal TIR ringing and keep printed substrate crisp on both White & Black."""
+    """键帽正面混合折射与透明透射，保留倒角高光并减少底座字印的重影。"""
     mat = bpy.data.materials.new(name)
     mat.surface_render_method = "BLENDED"
     nt = mat.node_tree
@@ -184,7 +181,7 @@ def _make_crystal_keycap_mat(name: str, is_black: bool) -> bpy.types.Material:
 
 
 def _make_perforated_mesh_mat(name: str, is_black: bool) -> bpy.types.Material:
-    """Deep matte-black micro-woven acoustic dust filter cloth with subtle organic micro-fiber fuzz."""
+    """用微孔和纤维起伏模拟低反射的防尘网。"""
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -196,7 +193,7 @@ def _make_perforated_mesh_mat(name: str, is_black: bool) -> bpy.types.Material:
     nt.links.new(sep.outputs["X"], comb.inputs["X"])
     nt.links.new(sep.outputs["Z"], comb.inputs["Y"])
 
-    # Fine micro-woven acoustic mesh pores
+    # 规则细孔决定防尘网的主要纹理。
     vor = nt.nodes.new("ShaderNodeTexVoronoi")
     vor.voronoi_dimensions = "2D"
     vor.inputs["Scale"].default_value = 5200.0
@@ -208,7 +205,7 @@ def _make_perforated_mesh_mat(name: str, is_black: bool) -> bpy.types.Material:
     ramp.color_ramp.elements[1].position = 0.46
     nt.links.new(vor.outputs["Distance"], ramp.inputs["Fac"])
 
-    # Subtle micro-fiber / felt dust-cover fuzz modulating the woven fibers while keeping pores deep black
+    # 为网丝加入细微的粗糙度变化，孔洞保持深色。
     fuzz = nt.nodes.new("ShaderNodeTexNoise")
     fuzz.inputs["Scale"].default_value = 4400.0
     fuzz.inputs["Detail"].default_value = 9.0
@@ -228,7 +225,7 @@ def _make_perforated_mesh_mat(name: str, is_black: bool) -> bpy.types.Material:
     nt.links.new(ramp.outputs["Color"], mul_height.inputs[0])
     nt.links.new(fuzz_range.outputs["Result"], mul_height.inputs[1])
 
-    # Both White and Black phones use a jet-black / deep charcoal non-metallic acoustic dust filter cloth
+    # 两种机身均使用深色非金属防尘网。
     fiber_col = (0.025, 0.025, 0.027, 1.0) if not is_black else (0.022, 0.022, 0.024, 1.0)
     pore_col = (0.0004, 0.0004, 0.0005, 1.0)
 

@@ -13,7 +13,7 @@ from i518.geometry.solids import make_prism_y_bm
 
 
 def make_revolved_y_bm(cx: float, cz: float, profile_ry: list, segs: int = 56) -> bmesh.types.BMesh:
-    """Create a closed manifold solid of revolution around the Y optical axis (cx, *, cz)."""
+    """绕 Y 向光轴生成封闭旋转体。"""
     bm = bmesh.new()
     rings = [
         [
@@ -34,15 +34,15 @@ def make_revolved_y_bm(cx: float, cz: float, profile_ry: list, segs: int = 56) -
 
 def make_convex_lens_y_bm(cx: float, cz: float, radius: float, y_back: float, y_edge: float, y_apex: float,
                           segs: int = 48, dome_rings: int = 6) -> bmesh.types.BMesh:
-    """Create a closed manifold plano-convex optical lens element facing +Y with smooth spherical dome."""
+    """生成凸面朝向背壳外侧的平凸镜片。"""
     bm = bmesh.new()
     sag = y_apex - y_edge
-    # Compute exact sphere radius R_s = (r^2 + sag^2) / (2 * sag) for true spherical optical curvature
+    # 由镜片半径和矢高反求球面半径，保持截面曲率一致。
     r_sphere = (radius * radius + sag * sag) / max(2.0 * sag, 1e-9)
     y_center = y_apex - r_sphere
 
     rings = []
-    # Back flat perimeter + cylindrical lens edge
+    # 先生成背部平面边界和圆柱侧壁。
     rings.append([
         bm.verts.new((cx + radius * math.cos(2 * math.pi * k / segs), y_back, cz + radius * math.sin(2 * math.pi * k / segs)))
         for k in range(segs)
@@ -61,7 +61,7 @@ def make_convex_lens_y_bm(cx: float, cz: float, radius: float, y_back: float, y_
             k2 = (k + 1) % segs
             bm.faces.new([rings[p][k], rings[p][k2], rings[p + 1][k2], rings[p + 1][k]])
 
-    # Back flat cap & smooth front pole vertex
+    # 前端收束到同一极点，避免极小的退化三角面。
     bm.faces.new(list(reversed(rings[0])))
     v_apex = bm.verts.new((cx, y_apex, cz))
     for k in range(segs):
@@ -75,7 +75,7 @@ def build_camera_module(prefix: str, col, mats: dict) -> list:
     """后置相机沿 +Y 朝外，剖面坐标依次为半径和轴向位置。"""
     objs = []
 
-    # 1. Dark obsidian transition collar seated right inside BackCover's r=5.28 mm seamless inner aperture wall
+    # 内圈紧靠镜座开口，遮住壳体与镜筒之间的间隙。
     #    creating the crisp black separation band between the body-colored raised lip and inner metallic wall.
     collar_prof = [
         (5.25 * MM, 5.70 * MM),
@@ -203,7 +203,7 @@ def build_camera_module(prefix: str, col, mats: dict) -> list:
     ob_ap.visible_shadow = False
     objs.append(ob_ap)
 
-    # 7. Deeply recessed CMOS sensor ceramic package base (Y=3.40..3.78 mm, cleanly above BackCover cavity floor at 3.20 mm)
+    # 传感器封装沉入镜筒内部，与背盖孔底留有间距。
     bm_sen_base = make_prism_y_bm(circle_2d(CAM_CX, CAM_CZ, 2.40 * MM, 48), 3.40 * MM, 3.78 * MM)
     objs.append(create_mesh_obj(f"{prefix}_CamSensorBase", bm_sen_base, col, mat=mats["cavity_black"], sharp_deg=35.0))
 
@@ -231,7 +231,7 @@ def build_camera_module(prefix: str, col, mats: dict) -> list:
         obj.visible_shadow = False
         objs.append(obj)
 
-    # 11. Full-aperture outer protective cover glass spanning the Ø 10.50 mm integral camera opening
+    # 保护玻璃覆盖整个镜头开口。
     bm_cover = make_prism_y_bm(
         circle_2d(CAM_CX, CAM_CZ, 5.25 * MM, 64),
         6.99 * MM,

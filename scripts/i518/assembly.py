@@ -47,7 +47,7 @@ def build_phone(variant: str, offset_x: float):
     objs.extend(build_controls(prefix, col, mats, is_black))
     objs.append(build_frame(prefix, col, mats))
 
-    # 7. BackCover + C-Ring + Camera + Acoustic Pinhole & Speaker Mesh
+    # 扬声器网面随背壳起伏，保持在开孔内侧，避免从斜角看到网片浮在外面。
     objs.append(build_back_cover_mesh(f"{prefix}_BackCover", col, mats["back_shell"]))
     objs.append(build_back_c_ring(f"{prefix}_BackCamCRing", col, mats["accent"]))
     objs.extend(build_camera_module(prefix, col, mats))
@@ -57,10 +57,10 @@ def build_phone(variant: str, offset_x: float):
     bm_spk_m = make_prism_y_bm(pill_2d(SPK_CX, SPK_CZ, SPK_L - 0.08 * MM, SPK_W - 0.08 * MM, SPK_TILT_RAD, 12), Y_BACK_BASE + 2.0 * MM, back_surface_y(SPK_CX, SPK_CZ) - 0.30 * MM)
     objs.append(create_mesh_obj(f"{prefix}_BackSpeakerMesh", bm_spk_m, col, mat=mats["acoustic_mesh"], sharp_deg=35.0))
 
-    # 8. BottomPortPlate + 3.5mm Boss + Ports
+    # 底板在背壳完成开槽后独立装配。
     objs.extend(build_bottom_ports(prefix, col, mats))
 
-    # 9. InnerChassis (light-blocking dark core clearing all optical/button cavities)
+    # 内衬封住按键和接口背后的空腔，防止摄影棚的光线穿过整机。
     bm_core = make_prism_y_bm(rounded_rect_2d(0.0, H * 0.5 + 1.0 * MM, 43.2 * MM, 106.5 * MM, 2.2 * MM, 10), -4.35 * MM, 2.60 * MM)
     objs.append(create_mesh_obj(f"{prefix}_InnerChassis", bm_core, col, mat=mats["dark_matte"], sharp_deg=35.0))
 
@@ -71,7 +71,7 @@ def build_phone(variant: str, offset_x: float):
 
 
 def clear_managed_scene():
-    """Remove starter placeholders and previously built BBK/Studio collections."""
+    """清理默认物体及上一次构建生成的集合。"""
     for name in ("Cube", "Light", "Camera", "Studio_Backdrop"):
         if name in bpy.data.objects:
             bpy.data.objects.remove(bpy.data.objects[name], do_unlink=True)

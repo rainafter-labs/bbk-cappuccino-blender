@@ -17,11 +17,8 @@ def _make_optical_glass_mat(
     min_refl: float = 0.04,
     max_refl: float = 0.92,
 ) -> bpy.types.Material:
-    """Thin-film / AR-coated optical camera glass with Fresnel reflection and shadow/diffuse/backfacing bypass.
+    """镜片保留菲涅耳反射，背面和阴影光线直接穿过以减少镜组内部的暗斑。"""
 
-    Bypassing shadow, diffuse, and backfacing rays keeps multi-element lens stacks crystal clear in Cycles
-    without internal TIR blackening while preserving crisp coated specular reflections on every optical surface.
-    """
     mat = bpy.data.materials.new(name)
     mat.surface_render_method = "BLENDED"
     nt = mat.node_tree
@@ -79,7 +76,7 @@ LENS_OPTICS = {
 
 
 def _make_cam_cover_glass_mat(name: str) -> bpy.types.Material:
-    """Full-aperture outer protective mineral cover glass with sharp studio reflection."""
+    """镜组外层保护玻璃，保留摄影棚光源的清晰反射。"""
     return _make_optical_glass_mat(
         name,
         ior=1.52,

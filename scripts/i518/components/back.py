@@ -47,10 +47,10 @@ from i518.geometry.solids import make_prism_y_bm, make_prism_z_bm
 
 
 def build_back_c_ring_geom(r_out: float, r_in: float, thick: float, y_offset: float) -> bmesh.types.BMesh:
-    """Create a C-shaped ring mesh conforming to the back surface, gap aimed at pinhole (-20.5 deg)."""
+    """装饰环贴合背壳，开口对准小圆孔。"""
     bm = bmesh.new()
     segs = 60
-    # In dx = -cos(a), dz = sin(a): a=0 is -X (img right), a=339.5 is down-right (-20.5 deg) -> gap centered at 339.5 deg!
+    # 背视图向右为 −X，小圆孔在右下方，故开口中心取 −20.5°。
     a_start = math.radians(-6.0)
     a_end = math.radians(325.0)
     ring_f_o, ring_f_i, ring_b_o, ring_b_i = [], [], [], []
@@ -115,7 +115,7 @@ def make_back_shell_master_bm(with_camera_boss: bool = False) -> bmesh.types.BMe
             bm.faces.new([in_verts[(i, j)], in_verts[(i + 1, j)], in_verts[(i + 1, j + 1)], in_verts[(i, j + 1)]])
 
     if with_camera_boss:
-        # Collect 68 perimeter vertices in cyclic order around [cam_i0..cam_i1] x [cam_j0..cam_j1]
+        # 按周向收集窗口边缘的 68 个点，保持与内环相同的绕序。
         perim = []
         for i in range(cam_i0, cam_i1):
             perim.append(in_verts[(i, cam_j0)])
@@ -129,8 +129,8 @@ def make_back_shell_master_bm(with_camera_boss: bool = False) -> bmesh.types.BMe
         m_cam = len(perim)
         angles = [math.atan2(v.co.z - CAM_CZ, v.co.x - CAM_CX) for v in perim]
 
-        # Integral molded camera boss cross-section: smooth concave base fillet -> rounded lip -> inner aperture wall
-        # Each tuple: (radius, conformal_dh_or_None, abs_y_or_None)
+        # 镜座由贴合背壳的过渡圆角逐步转为具有固定高度的镜筒内壁。
+        # 元组依次为半径、相对背壳的高度和绝对 Y 坐标，后两者只取其一。
         r_open = CAM_BEZEL_ID * 0.5  # 5.28 mm inner aperture wall
         boss_rings_spec = [
             (6.55 * MM, 0.000 * MM, None),
@@ -163,7 +163,7 @@ def make_back_shell_master_bm(with_camera_boss: bool = False) -> bmesh.types.BMe
             for k in range(m_cam):
                 k2 = (k + 1) % m_cam
                 bm.faces.new([l0[k], l0[k2], l1[k2], l1[k]])
-        # Close internal camera well floor at Y=3.20 mm so BackCover stays a closed watertight manifold
+        # 封住镜孔底部，后续切割扬声器时需要封闭实体。
         bm.faces.new(cam_loops[-1])
 
     corner_segs = 8
@@ -237,7 +237,7 @@ def make_back_shell_master_bm(with_camera_boss: bool = False) -> bmesh.types.BMe
 
 def make_ubay_volume_bm(hw: float, y_front: float, y_back: float, r_corner: float,
                         z0: float, z1: float, segs: int = 12) -> bmesh.types.BMesh:
-    """Create a CCW U-shaped XY prism with square front corners and rounded top-left/top-right corners."""
+    """生成底板切割体，靠中框一侧用直角，背面两角取圆弧。"""
     pts_xy = [
         (-hw, y_front),
         (+hw, y_front),
@@ -260,11 +260,11 @@ def make_ubay_volume_bm(hw: float, y_front: float, y_back: float, r_corner: floa
 
 
 def build_back_cover_mesh(name: str, col, mat) -> bpy.types.Object:
-    """Build smooth pebble back cover with integral seamless camera boss + EXACT cuts + U-bay + grip ridge."""
+    """在整体背盖上切出装饰槽、声孔和底板空间。"""
     bm = make_back_shell_master_bm(with_camera_boss=True)
     ob = create_mesh_obj(name, bm, col, mat=mat, sharp_deg=38.0, weighted_normal=False)
 
-    # Boolean cutouts (C-ring groove, acoustic pinhole, tilted speaker, conformal Z U-bay; camera well is integral)
+    # 镜座已并入曲面，仅对独立开口执行布尔差。
     ops = [
         ("DIFFERENCE", create_mesh_obj("_tmp_cring_cut", build_back_c_ring_geom(CAM_CRING_OD * 0.5 + 0.06 * MM, CAM_CRING_ID * 0.5 - 0.06 * MM, 1.30 * MM, 0.50 * MM), col, weighted_normal=False)),
         ("DIFFERENCE", create_mesh_obj("_tmp_pin_cut", make_prism_y_bm(circle_2d(PIN_CX, PIN_CZ, PIN_D * 0.5, 28), Y_BACK_BASE + 2.0 * MM, Y_BACK_CREST + 2.0 * MM), col, weighted_normal=False)),
@@ -273,7 +273,7 @@ def build_back_cover_mesh(name: str, col, mat) -> bpy.types.Object:
     ]
     apply_boolean_ops(ob, ops, solver="EXACT")
 
-    # Fuse molded tactile grip ridge cleanly into BackCover (centered Z = 10.65 mm)
+    # 防滑凸条与背壳合并，避免两层共面。
     y_grip_base = back_surface_y(GRIP_CX, GRIP_CZ) - 1.10 * MM
     y_grip_top = min(Y_BACK_CREST - 0.01 * MM, back_surface_y(GRIP_CX, GRIP_CZ) + 0.18 * MM)
     bm_grip = make_prism_y_bm(pill_2d(GRIP_CX, GRIP_CZ, GRIP_W, GRIP_H, 0.0, 10), y_grip_base, y_grip_top, bevel_back=0.14 * MM, segs=2)
@@ -286,6 +286,6 @@ def build_back_cover_mesh(name: str, col, mat) -> bpy.types.Object:
 
 
 def build_back_c_ring(name: str, col, mat) -> bpy.types.Object:
-    """Build C-shaped accent ring flush inside the BackCover C-channel."""
+    """将装饰环嵌入背盖凹槽。"""
     bm = build_back_c_ring_geom(CAM_CRING_OD * 0.5, CAM_CRING_ID * 0.5, 0.55 * MM, -0.02 * MM)
     return create_mesh_obj(name, bm, col, mat=mat, sharp_deg=45.0, weighted_normal=True)

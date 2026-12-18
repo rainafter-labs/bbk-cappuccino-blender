@@ -22,7 +22,7 @@ def create_colorway_materials(variant: str) -> dict:
     p = "M_i518_" + variant + "_"
 
     if not is_black:
-        # White ("Cappuccino"): luminous porcelain-ivory body + warm gleaming rose-copper/caramel trim
+        # 白色款在象牙白外壳上使用偏暖的铜色饰边。
         body_col = (0.68, 0.665, 0.63)
         recess_col = (0.28, 0.27, 0.25)
         key_col = (0.72, 0.705, 0.67)

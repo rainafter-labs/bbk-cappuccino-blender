@@ -6,7 +6,7 @@ import bmesh
 
 
 def make_prism_y_bm(pts_xz: list, y0: float, y1: float, bevel_front: float = 0.0, bevel_back: float = 0.0, segs: int = 2) -> bmesh.types.BMesh:
-    """Create a closed manifold prism extruded along Y from y0 (-Y) to y1 (+Y)."""
+    """沿机身厚度方向拉伸闭合轮廓。"""
     bm = bmesh.new()
     n = len(pts_xz)
     v_f = [bm.verts.new((x, y0, z)) for x, z in pts_xz]
@@ -31,7 +31,7 @@ def make_prism_y_bm(pts_xz: list, y0: float, y1: float, bevel_front: float = 0.0
 
 
 def make_prism_z_bm(pts_xy: list, z0: float, z1: float, bevel_bot: float = 0.0, segs: int = 2) -> bmesh.types.BMesh:
-    """Create a closed manifold prism extruded along Z from z0 to z1."""
+    """沿机身高度方向拉伸底部开孔轮廓。"""
     bm = bmesh.new()
     n = len(pts_xy)
     v_bot = [bm.verts.new((x, y, z0)) for x, y in pts_xy]
@@ -51,7 +51,7 @@ def make_prism_z_bm(pts_xy: list, z0: float, z1: float, bevel_bot: float = 0.0, 
 
 
 def make_ring_y_bm(outer_xz: list, inner_xz: list, y0: float, y1: float, bevel_front: float = 0.0, bevel_back: float = 0.0, segs: int = 2) -> bmesh.types.BMesh:
-    """Create a closed manifold hollow frame ring between equal-count outer & inner loops."""
+    """连接等点数的内外环，形成封闭边框。"""
     bm = bmesh.new()
     n = len(outer_xz)
     assert len(inner_xz) == n
@@ -79,7 +79,7 @@ def make_ring_y_bm(outer_xz: list, inner_xz: list, y0: float, y1: float, bevel_f
 
 def append_pillowed_dome(bm: bmesh.types.BMesh, pts_xz: list, kx: float, kz: float,
                          y_base: float, y_rim: float, y_apex: float) -> None:
-    """Append an 8-ring smooth continuous pillowed dome manifold prism protruding toward -Y."""
+    """向正面逐圈抬升，构造透明键帽的连续凸面。"""
     n = len(pts_xz)
     dy = y_apex - y_rim
     rings = [

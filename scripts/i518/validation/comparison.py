@@ -44,7 +44,7 @@ def _load_font(size: int):
 
 
 def build_comparison_sheet(panels: list, cols: int, out_name: str, cell_w: int = 520, cell_h: int = 680, title: str = ""):
-    """Compose labeled side-by-side comparison board."""
+    """等比缩放照片与渲染结果，保留图注。"""
     missing = [p for _, p, _ in panels if not Path(p).exists()]
     if missing:
         print(f"Skipping {out_name}: missing {len(missing)} input image(s)")
@@ -183,7 +183,7 @@ def compose_all_sheets():
 
 
 def sync_docs_assets():
-    """Copy the README preview renders into docs/assets/."""
+    """只同步文档引用的预览，实机照片留在本地。"""
     DOCS_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     for filename in README_PREVIEW_IMAGES:
         src = VAL_DIR / filename

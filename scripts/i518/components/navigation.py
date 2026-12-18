@@ -30,7 +30,7 @@ from i518.geometry.solids import append_pillowed_dome, make_prism_y_bm
 
 
 def build_unified_softkey_pair(prefix: str, side: str, cx: float, col, base_mat, cap_mat) -> list:
-    """Build ONE unified single-piece capsule crystal softkey + substrate with asymmetric outer/inner radii."""
+    """左右软键各为完整的一片，内外圆角不对称。"""
     is_left = (side == "L")
     w, h = SOFT_KEY_W, SOFT_KEY_H
     x0, x1 = cx - w * 0.5, cx + w * 0.5
@@ -41,7 +41,7 @@ def build_unified_softkey_pair(prefix: str, side: str, cx: float, col, base_mat,
     r_tr = r_in if is_left else r_out
     r_br = r_in if is_left else r_out
 
-    # Substrate prism
+    # 底座承载短横线和通话图标。
     ins = 0.05 * MM
     pts_b = custom_corner_rect_2d(
         x0 + ins, x1 - ins, z0 + ins, z1 - ins,
@@ -51,14 +51,14 @@ def build_unified_softkey_pair(prefix: str, side: str, cx: float, col, base_mat,
     bm_base = make_prism_y_bm(pts_b, -6.66 * MM, -6.28 * MM)
     ob_base = create_mesh_obj(f"{prefix}_Softkey{side}_Base", bm_base, col, mat=base_mat, sharp_deg=42.0, weighted_normal=False)
 
-    # Crystal clear curved acrylic dome (single unified piece, +0.40 mm proud of Y_FRONT!)
+    # 透明盖跨过上下两个触点，维持连续高光。
     pts_c = custom_corner_rect_2d(x0, x1, z0, z1, r_tl, r_tr, r_bl, r_br)
     bm_cap = bmesh.new()
     append_pillowed_dome(bm_cap, pts_c, cx, SOFT_CZ, -6.68 * MM, -6.94 * MM, -7.20 * MM)
     bmesh.ops.recalc_face_normals(bm_cap, faces=bm_cap.faces)
     ob_cap = create_mesh_obj(f"{prefix}_Softkey{side}_CrystalCap", bm_cap, col, mat=cap_mat, sharp_deg=65.0, weighted_normal=False)
 
-    # Cut horizontal metal-bar slot ONLY ~62% inward from outer side (leaving inner ~38% unbroken!)
+    # 饰条从外侧切入约六成，内侧仍须相连。
     slot_x_out = (x0 - 0.60 * MM) if is_left else (x1 + 0.60 * MM)
     slot_x_in = (x0 + 4.05 * MM) if is_left else (x1 - 4.05 * MM)
     slot_cx = 0.5 * (slot_x_out + slot_x_in)
@@ -78,11 +78,11 @@ def build_unified_softkey_pair(prefix: str, side: str, cx: float, col, base_mat,
 
 
 def build_dpad_assembly(prefix: str, col, mats: dict, is_black: bool) -> list:
-    """Build D-pad outer rim (orange on Black), 2-layer concave ring + 2-layer domed crystal OK."""
+    """装配外圈、内凹方向环与凸起的确认键。"""
     objs = []
     segs = 64
 
-    # 1. Outer accent ring (vibrant orange bezel on Black; wide >=0.55mm recessed well collar on White)
+    # 黑色款露出橙色饰环，白色款保留较宽的下沉边。
     bm_out = bmesh.new()
     r_o = (DPAD_WELL_D_B * 0.5 - 0.03 * MM) if is_black else (DPAD_WELL_D_W * 0.5 - 0.02 * MM)
     r_i = (DPAD_RING_OD * 0.5 + 0.06 * MM) if is_black else (DPAD_RING_OD * 0.5 - 0.45 * MM)
@@ -102,7 +102,7 @@ def build_dpad_assembly(prefix: str, col, mats: dict, is_black: bool) -> list:
     mat_outer = mats["accent"] if is_black else mats["body_recess"]
     objs.append(create_mesh_obj(f"{prefix}_DpadOuterRing", bm_out, col, mat=mat_outer, sharp_deg=45.0))
 
-    # 2a. Concave 4-way navigation ring Base substrate (back cap at -6.10 separates cleanly from OuterRing -5.76)
+    # 方向环底座与外圈错开，防止共面闪烁。
     ro_r = DPAD_RING_OD * 0.5
     ri_r = DPAD_RING_ID * 0.5
     bm_db = bmesh.new()
@@ -124,7 +124,7 @@ def build_dpad_assembly(prefix: str, col, mats: dict, is_black: bool) -> list:
     bmesh.ops.recalc_face_normals(bm_db, faces=bm_db.faces)
     objs.append(create_mesh_obj(f"{prefix}_DpadRing_Base", bm_db, col, mat=mats["keycap"], sharp_deg=42.0))
 
-    # 2b. Concave 4-way navigation ring Crystal PMMA Cap (16-point smooth spline cross-section)
+    # 用连续截面构造内凹透明环，保持转折处的反光。
     bm_dc = bmesh.new()
     prof_c = [
         (ro_r, -6.70 * MM),
@@ -155,14 +155,14 @@ def build_dpad_assembly(prefix: str, col, mats: dict, is_black: bool) -> list:
     ob_dc.visible_shadow = False
     objs.append(ob_dc)
 
-    # 3a. Printed OK center button Base substrate (back cap at -6.16 separates cleanly from DpadRing -6.10)
+    # 确认键的虚线圆环印在底座上，避免受盖面曲率拉伸。
     r_ok = DPAD_OK_D * 0.5
     bm_ok_b = make_prism_y_bm(circle_2d(DPAD_CX, DPAD_CZ, r_ok - 0.04 * MM, segs), -6.66 * MM, -6.16 * MM)
     ob_ok_b = create_mesh_obj(f"{prefix}_DpadOK_Base", bm_ok_b, col, mat=mats["dpad_ok"], sharp_deg=42.0)
     project_planar_uv(ob_ok_b, "-Y", DPAD_CX - r_ok, DPAD_CX + r_ok, DPAD_CZ - r_ok, DPAD_CZ + r_ok, flip_x=False)
     objs.append(ob_ok_b)
 
-    # 3b. Domed Crystal OK center Cap peaking at Y = -7.22 mm (+0.42 mm proud!)
+    # 确认键高出方向环，中心向外隆起。
     bm_ok_c = bmesh.new()
     append_pillowed_dome(bm_ok_c, circle_2d(DPAD_CX, DPAD_CZ, r_ok, segs), DPAD_CX, DPAD_CZ, -6.68 * MM, -6.96 * MM, -7.22 * MM)
     bmesh.ops.recalc_face_normals(bm_ok_c, faces=bm_ok_c.faces)
