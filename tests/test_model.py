@@ -1,0 +1,88 @@
+# SPDX-FileCopyrightText: 2026 IceTeacher
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""不依赖 Blender，检查曲面边界、接口轮廓和最终 PNG 的实际覆盖范围。"""
+
+import math
+import sys
+import unittest
+from itertools import pairwise
+from pathlib import Path
+
+from PIL import Image, ImageChops
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from i518 import dimensions as d
+from i518.geometry.profiles import back_surface_y, micro_usb_2d
+from i518.paths import TEX_DIR
+
+
+class ShellTest(unittest.TestCase):
+    def test_envelope_and_rolloff(self):
+        center = (d.H + d.Z_SHELL_BOT) / 2
+        self.assertAlmostEqual(back_surface_y(0, center), d.Y_BACK_CREST)
+        for x, dz in [(d.HALF_W, 0), (0, center - d.Z_SHELL_BOT)]:
+            section = [back_surface_y(t*x/256, center + t*dz/256) for t in range(257)]
+            self.assertAlmostEqual(section[-1], d.Y_BACK_BASE, delta=1e-9)
+            self.assertTrue(all(a >= b for a, b in pairwise(section)))
+            self.assertGreater(section[128], d.Y_BACK_CREST - 0.15 * d.MM)
+
+    def test_round_corners_meet_frame(self):
+        for i in range(91):
+            angle = math.radians(i)
+            x = d.HALF_W - d.R_CORNER * (1 - math.cos(angle))
+            z = d.Z_SHELL_BOT + d.R_CORNER * (1 - math.sin(angle))
+            for px in (x, -x):
+                for pz in (z, d.H + d.Z_SHELL_BOT - z):
+                    self.assertAlmostEqual(back_surface_y(px, pz), d.Y_BACK_BASE, delta=1e-9)
+
+    def test_usb_sleeve_inside_frame_cut(self):
+        def profile(clearance):
+            return micro_usb_2d(d.USB_X, d.USB_Y, d.USB_W + clearance, d.USB_H + clearance)
+
+        cut = profile(0.06 * d.MM)
+        for contour in (cut, profile(0), profile(-0.68 * d.MM)):
+            self.assertEqual(len(contour), len(cut))
+            # 逆时针的凸轮廓才能逐环连接，底侧还要为金属中框留出连续的窄边。
+            self.assertGreater(min(y for x, y in contour), d.Y_MID_FRONT + d.MM)
+            for i, (x, y) in enumerate(contour):
+                x0, y0 = contour[i - 1]
+                x1, y1 = contour[(i + 1) % len(contour)]
+                self.assertGreater((x-x0)*(y1-y) - (y-y0)*(x1-x), 0)
+        for x, y in profile(0):
+            for i, (x1, y1) in enumerate(cut):
+                x0, y0 = cut[i-1]
+                self.assertGreater((x1-x0)*(y-y0) - (y1-y0)*(x-x0), 0)
+
+
+def mask(name, variant):
+    with Image.open(Path(TEX_DIR) / f"T_i518_{name}_{variant}.png") as image:
+        return image.getchannel("A")
+
+
+class PrintTest(unittest.TestCase):
+    def test_key_faces_have_clear_margins(self):
+        image = mask("Keypad", "White")
+        self.assertIsNone(ImageChops.difference(image, mask("Keypad", "Black")).getbbox())
+        for z0, z1 in d.KEY_ROWS:
+            for x0, x1 in d.KEY_COLUMNS:
+                left, right = [round((0.5 + x/d.KP_W)*image.width) for x in (x0, x1)]
+                top, bottom = [round((0.5 + (d.KP_CZ-z)/d.KP_H)*image.height) for z in (z1, z0)]
+                tile = image.crop((left, top, right, bottom))
+                # 主数字和右侧辅助字印都要有内容，且不能伸进横向饰条的切槽。
+                for a, b in ((0, tile.width//2), (tile.width//2, tile.width)):
+                    self.assertIsNotNone(tile.crop((a, 0, b, tile.height)).getbbox())
+                _, y0, _, y1 = tile.getbbox()
+                self.assertGreater(min(y0, tile.height-y1), tile.height * 0.15)
+
+    def test_rear_print_physical_extent(self):
+        for variant in ("White", "Black"):
+            image = mask("BackGraphic", variant)
+            lettering = image.crop((0, 0, image.width, image.height * 3 // 4))
+            x0, y0, x1, y1 = lettering.getbbox()
+            self.assertAlmostEqual((y1-y0) / image.height, 0.204, delta=0.003)
+            self.assertAlmostEqual((x0+x1) / (2*image.width), 0.495, delta=0.005)
+
+
+if __name__ == "__main__":
+    unittest.main()
