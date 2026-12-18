@@ -44,12 +44,12 @@ def _assign_tangent_uv_face(f, uv_layer, center_uv=(0.5, 0.5), box_span: float =
         l[uv_layer].uv = (center_uv[0] + (pu - cu) * s, center_uv[1] + (pv - cv) * s)
 
 
-def finish_mesh(ob, sharp_deg: float = 38.0, weighted_normal: bool = True):
+def finish_mesh(ob, sharp_deg: float = 38.0, weighted_normal: bool = True, merge_dist: float = 1.5e-5):
     """清除退化几何，统一朝外法线，并按面夹角标记锐边。"""
     me = ob.data
     bm = bmesh.new()
     bm.from_mesh(me)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1.5e-5)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=merge_dist)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=5e-6)
     bm.normal_update()

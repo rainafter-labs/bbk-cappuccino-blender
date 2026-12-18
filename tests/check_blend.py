@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """对实际打包的模型检查部件拓扑与接口通路。由 Blender 后台加载 .blend 后执行。"""
 
+import math
 import sys
 from pathlib import Path
 
@@ -25,6 +26,26 @@ def check_geometry(obj):
         assert mesh.calc_volume(signed=True) > 0, (obj.name, "inverted normals")
     finally:
         mesh.free()
+
+
+def check_corners(variant):
+    """在四个圆心附近检查成品网格，避免局部法线突变将灯带反射折断。"""
+    obj = bpy.data.objects[f"i518_{variant}_BackCover"]
+    mesh = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    radius = 2 * d.MM
+    for x in (d.R_CORNER - d.HALF_W, d.HALF_W - d.R_CORNER):
+        for z in (d.Z_SHELL_BOT + d.R_CORNER, d.H - d.R_CORNER):
+            patch = {
+                v.index
+                for v in mesh.vertices
+                if abs(v.co.x - x) < radius and abs(v.co.z - z) < radius and v.co.y > 2 * d.MM
+            }
+            angles = [
+                mesh.vertex_normals[a].vector.angle(mesh.vertex_normals[b].vector)
+                for a, b in (edge.vertices for edge in mesh.edges)
+                if a in patch and b in patch
+            ]
+            assert angles and max(angles) < math.radians(10), (variant, x, z, max(angles, default=None))
 
 
 def check_ports(variant):
@@ -93,9 +114,10 @@ def check_ports(variant):
 bpy.data.objects["Studio_Backdrop"].hide_viewport = True
 bpy.context.view_layer.update()
 for color in ("White", "Black"):
+    check_corners(color)
     check_ports(color)
 for path in Path(TEX_DIR).glob("T_i518_*.png"):
     # 发行流程直接读取 .blend，防止只更新了 PNG，忘记重新打包。
     image = bpy.data.images[path.name]
     assert image.packed_file and image.packed_file.data == path.read_bytes(), path
-print("Verified solid meshes, port rays and packed textures.")
+print("Verified solid meshes, corner normals, port rays and packed textures.")

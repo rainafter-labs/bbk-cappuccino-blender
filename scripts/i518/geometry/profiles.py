@@ -127,20 +127,32 @@ def bottom_surface_z(x: float, y: float) -> float:
     return (low + high) / 2
 
 
+def _corner_depth(side: float, end: float) -> float:
+    """从中框圆弧过渡到背壳内侧的平滑等高线，避免等距圆弧在圆心缩成尖点。"""
+    gap = abs(side - end)
+    width = 1.5 * R_CORNER
+    if gap >= width:
+        return min(side, end)
+
+    # 沿角平分线方向求与中框轮廓的交点，保持外缘与中框的圆角半径一致。
+    mid = (side + end) / 2
+    outer = min(side, end)
+    if gap < R_CORNER:
+        outer = mid - R_CORNER + math.sqrt(2 * R_CORNER**2 - gap**2) / 2
+    # 偶四次多项式在过渡区两端与直边的值、斜率、二阶导数一致。
+    q = gap / width
+    inner = mid - width * (3 + 6 * q**2 - q**4) / 16
+    t = min(1, max(0, outer / (0.5 * R_CORNER)))
+    return outer + (inner - outer) * t**2 * (3 - 2 * t)
+
+
 def back_surface_y(x: float, z: float) -> float:
     """背盖高度。侧边与端部使用不同收弧宽度，四角连续混合。"""
     half_h = (H - Z_SHELL_BOT) / 2
     dz = abs(z - Z_SHELL_BOT - half_h)
-    ax = HALF_W - abs(x) - R_CORNER
-    az = half_h - dz - R_CORNER
-    if ax > 0 and az > 0:
-        # 直接取最近边会在角平分线上留下折痕。用平滑的距离近似，
-        # 靠近任一边时趋向该边的距离，远离角部后恢复平直的肩线。
-        depth = R_CORNER + ax * az / (ax**4 + az**4) ** 0.25
-    else:
-        depth = R_CORNER - math.hypot(min(ax, 0), min(az, 0))
-
-    blend = min(1, max(0, 0.5 + (ax - az) / (2 * R_CORNER)))
+    side, end = HALF_W - abs(x), half_h - dz
+    depth = _corner_depth(side, end)
+    blend = min(1, max(0, 0.5 + (side - end) / (3 * R_CORNER)))
     span = SIDE_ROLL + (END_ROLL - SIDE_ROLL) * blend**2 * (3 - 2 * blend)
     t = min(1, max(0, depth / span))
     # 椭圆截面在中框处接近竖直，进入背盖中央时切线变平。

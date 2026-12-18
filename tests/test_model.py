@@ -36,6 +36,21 @@ class ShellTest(unittest.TestCase):
                 for pz in (z, d.H + d.Z_SHELL_BOT - z):
                     self.assertAlmostEqual(back_surface_y(px, pz), d.Y_BACK_BASE, delta=1e-9)
 
+    def test_corner_slope_through_arc_center(self):
+        # 沿多个方向穿过圆角的圆心，检查两侧的切线，避免角平分线处出现折痕。
+        step = 0.01 * d.MM
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                x = sx * (d.HALF_W - d.R_CORNER)
+                z = d.H - d.R_CORNER if sz > 0 else d.Z_SHELL_BOT + d.R_CORNER
+                center = back_surface_y(x, z)
+                for angle in range(0, 180, 15):
+                    dx = step * math.cos(math.radians(angle))
+                    dz = step * math.sin(math.radians(angle))
+                    left = (center - back_surface_y(x - dx, z - dz)) / step
+                    right = (back_surface_y(x + dx, z + dz) - center) / step
+                    self.assertAlmostEqual(left, right, delta=0.01)
+
     def test_usb_sleeve_inside_frame_cut(self):
         def profile(clearance):
             return micro_usb_2d(d.USB_X, d.USB_Y, d.USB_W + clearance, d.USB_H + clearance)

@@ -31,7 +31,7 @@ from i518.paths import BLEND_FILE
 from i518.studio import setup_studio_and_cameras
 
 
-def build_phone(variant: str, offset_x: float):
+def build_phone(variant: str, offset_x: float, back_mesh=None):
     is_black = variant == "Black"
     col_name = f"BBK_i518_{variant}"
     prefix = f"i518_{variant}"
@@ -47,11 +47,20 @@ def build_phone(variant: str, offset_x: float):
     objs.extend(build_controls(prefix, col, mats, is_black))
     objs.append(build_frame(prefix, col, mats))
 
-    # 扬声器网面随背壳起伏，保持在开孔内侧，避免从斜角看到网片浮在外面。
-    objs.append(build_back_cover_mesh(f"{prefix}_BackCover", col, mats["back_shell"]))
+    # 两款沿用同一次布尔切割的结果，独立复制网格供各自的材质和 AO 烘焙使用。
+    back_name = f"{prefix}_BackCover"
+    if back_mesh is None:
+        back = build_back_cover_mesh(back_name, col, mats["back_shell"])
+    else:
+        back = bpy.data.objects.new(back_name, back_mesh.copy())
+        back.data.name = back_name + "_Mesh"
+        back.data.materials[0] = mats["back_shell"]
+        link_obj(back, col)
+    objs.append(back)
     objs.append(build_back_c_ring(f"{prefix}_BackCamCRing", col, mats["accent"]))
     objs.extend(build_camera_module(prefix, col, mats))
 
+    # 扬声器网面随背壳起伏，保持在开孔内侧，避免从斜角看到网片浮在外面。
     bm_pin_m = make_prism_y_bm(
         circle_2d(PIN_CX, PIN_CZ, PIN_D * 0.48, 28),
         Y_BACK_BASE + 2.0 * MM,
@@ -81,7 +90,7 @@ def build_phone(variant: str, offset_x: float):
     for ob in objs:
         ob.parent = root
     root.location = (offset_x, 0.0, 0.0)
-    return root, objs
+    return root, objs, back.data
 
 
 def clear_managed_scene():
@@ -103,8 +112,8 @@ def clear_managed_scene():
 
 def build_all():
     clear_managed_scene()
-    w_root, w_objs = build_phone("White", offset_x=0.0)
-    b_root, b_objs = build_phone("Black", offset_x=0.068)
+    w_root, w_objs, back_mesh = build_phone("White", offset_x=0.0)
+    b_root, b_objs, _ = build_phone("Black", offset_x=0.068, back_mesh=back_mesh)
     setup_studio_and_cameras(w_root, b_root)
     bpy.context.view_layer.update()
 

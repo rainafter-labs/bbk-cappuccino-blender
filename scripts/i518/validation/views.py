@@ -283,7 +283,7 @@ def render_validation_views(samples: int = 64, *, shots: set[str] | None = None)
     render_shot(
         "hero_dual_back.png",
         (1200, 900),
-        (-0.075, +0.29, 0.110),
+        (-0.123, +0.418, 0.134),
         (0.034, 0.0, 0.056),
         85.0,
         True,

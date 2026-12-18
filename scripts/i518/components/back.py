@@ -168,7 +168,8 @@ def make_back_shell_master_bm(with_camera_boss: bool = False) -> bmesh.types.BMe
         # 封住镜孔底部，后续切割扬声器时需要封闭实体。
         bm.faces.new(cam_loops[-1])
 
-    corner_segs = 8
+    # 与中框每个圆角的 12 段对齐，在相邻采样点之间再补一个点。
+    corner_segs = 24
     inner_ring = []
     out_dirs = []
     for i in range(nx_in):
@@ -331,7 +332,9 @@ def build_back_cover_mesh(name: str, col, mat) -> bpy.types.Object:
     ob_grip = create_mesh_obj("_tmp_grip_union", bm_grip, col, weighted_normal=False)
     apply_boolean_ops(ob, [("UNION", ob_grip)], solver="EXACT")
 
-    finish_mesh(ob, sharp_deg=38.0, weighted_normal=True)
+    # 角部扇形面比相邻四边形小得多，按面面积加权会把高光拉向直边。
+    # 装饰槽切口附近存在连续的短边，按退化边阈值合并，避免不同合并顺序改变面数。
+    finish_mesh(ob, sharp_deg=38.0, weighted_normal=False, merge_dist=0.005 * MM)
     project_planar_uv(ob, "+Y", -HALF_W, HALF_W, 0.0, H, flip_x=True)
     return ob
 
